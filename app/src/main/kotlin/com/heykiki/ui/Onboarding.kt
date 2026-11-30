@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.outlined.AirplanemodeActive
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -137,16 +137,16 @@ private data class Page(val title: String, val body: String, val art: @Composabl
 private fun Onboarding(onFinish: () -> Unit) {
     val pages = listOf(
         Page(
-            "Works without internet.",
-            "Turn on airplane mode. Kiki still reads your screen and tells you what's on it.",
-        ) { OfflineArt() },
+            "AI you own.",
+            "Kiki is your own agent. It lives on your phone and works your apps, not someone else's.",
+        ) { OwnArt() },
         Page(
-            "Stays on your phone.",
-            "Reading and summarizing your screen happens on the phone. It's free and private.",
-        ) { PrivateArt() },
+            "Cloud or offline. You pick.",
+            "Kiki uses the cloud for big tasks. Need privacy? Turn on airplane mode and it keeps working on your phone.",
+        ) { ModeArt() },
         Page(
             "Does it for you.",
-            "Tell Kiki what you want. It taps, types and scrolls in your apps. Harder tasks use the cloud, and Kiki says when.",
+            "Tell Kiki what you want. It taps, types and scrolls in your apps, and shows if each step ran on the phone or in the cloud.",
         ) { AppsArt() },
     )
     val pager = rememberPagerState(pageCount = { pages.size })
@@ -226,26 +226,29 @@ private fun Dot(color: Color, icon: ImageVector, size: Dp = 84.dp) {
 }
 
 @Composable
-private fun OfflineArt() {
+private fun ModeArt() {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Pill("Cloud", P.Sage)
+            Spacer(Modifier.width(8.dp))
             Pill("Offline", P.Lavender)
-            Spacer(Modifier.width(10.dp))
-            Text("Airplane mode on", color = P.InkSoft, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp)
         }
         Spacer(Modifier.height(28.dp))
-        Dot(P.Lavender, Icons.Outlined.AirplanemodeActive, 120.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
+            Dot(P.Sage, Icons.Outlined.Cloud, 110.dp)
+            Dot(P.Lavender, Icons.Outlined.AirplanemodeActive, 110.dp)
+        }
     }
 }
 
 @Composable
-private fun PrivateArt() {
-    // Arch shapes, like a doorway: phone stays inside
+private fun OwnArt() {
+    // Arch doorway with the heykiki pointer inside
     Box(Modifier.size(width = 180.dp, height = 200.dp)) {
         Box(
             Modifier
                 .size(width = 150.dp, height = 190.dp)
-                .background(P.Sage, RoundedCornerShape(topStart = 75.dp, topEnd = 75.dp)),
+                .background(P.Butter, RoundedCornerShape(topStart = 75.dp, topEnd = 75.dp)),
         )
         Box(
             Modifier
@@ -254,7 +257,7 @@ private fun PrivateArt() {
                 .background(P.Forest, RoundedCornerShape(topStart = 60.dp, topEnd = 60.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.Lock, contentDescription = null, tint = P.Paper, modifier = Modifier.size(44.dp))
+            KikiMark(56.dp)
         }
     }
 }
