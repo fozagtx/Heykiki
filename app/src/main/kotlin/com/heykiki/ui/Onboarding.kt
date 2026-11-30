@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,10 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -45,7 +45,6 @@ import kotlinx.coroutines.launch
 // Shared palette (kept in sync with ChatApp.kt tokens)
 private val SplashBg = Color(0xFF0B0C10)
 private val Mint = Color(0xFF5CF2C7)
-private val Aqua = Color(0xFF2BD9F2)
 private val TextHi = Color(0xFFEEF1F6)
 private val TextLo = Color(0xFF8A90A0)
 
@@ -95,47 +94,34 @@ private fun Splash(onFinish: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.alpha(alpha)) {
-            // K mark with glow ring
+            // Flat mint K mark: one color, no glow
             Box(
                 modifier = Modifier
-                    .size(104.dp)
+                    .size(88.dp)
                     .scale(scale)
-                    .background(Brush.linearGradient(listOf(Mint, Aqua)), RoundedCornerShape(28.dp)),
+                    .background(Mint, RoundedCornerShape(26.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("K", color = Color.Black, fontSize = 52.sp, fontWeight = FontWeight.Black)
+                Text("K", color = Color(0xFF06231A), fontSize = 44.sp, fontWeight = FontWeight.Black)
             }
-            Spacer(Modifier.height(22.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "heykiki",
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    style = androidx.compose.ui.text.TextStyle(
-                        brush = Brush.linearGradient(listOf(Mint, Aqua)),
-                    ),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text("the agent you actually own", color = TextLo, fontSize = 14.sp)
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "heykiki",
+                color = TextHi,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp,
+            )
         }
-        // bottom dot
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 44.dp)
-                .alpha(alpha)
-                .size(8.dp)
-                .background(Mint, CircleShape),
-        )
     }
 }
 
 // ---------- Onboarding ----------
 
 private data class Page(
-    val badge: String,
+    val eyebrow: String,
     val title: String,
+    val accent: String,
     val body: String,
 )
 
@@ -144,19 +130,22 @@ private data class Page(
 private fun Onboarding(onFinish: () -> Unit) {
     val pages = listOf(
         Page(
-            badge = "✦",
-            title = "Your Kiki.\nNot theirs.",
-            body = "Not a DeepSeek wrapper. Not somebody else's cloud bot.\nKiki is your own agent and it lives on your phone.",
+            eyebrow = "Meet Kiki",
+            title = "The agent\nthat's ",
+            accent = "yours.",
+            body = "Kiki lives on your phone, not in somebody else's cloud.",
         ),
         Page(
-            badge = "✈",
-            title = "It works offline.",
-            body = "Gemini Nano runs on your device. Airplane mode on?\nKiki still reads your screen, summarizes and acts.\nFree and private.",
+            eyebrow = "Private by default",
+            title = "Works even\n",
+            accent = "offline.",
+            body = "Gemini Nano runs on your device, so Kiki still reads your screen in airplane mode.",
         ),
         Page(
-            badge = "⚡",
-            title = "It works your apps.",
-            body = "Kiki sees your screen and taps, types and scrolls for you.\nSmall steps run on-device; hard thinking goes to the cloud.\nEvery step shows which.",
+            eyebrow = "Hands-free",
+            title = "Taps your\n",
+            accent = "apps for you.",
+            body = "Kiki sees your screen and taps, types and scrolls. Every step shows where it ran.",
         ),
     )
     val pagerState = rememberPagerState(pageCount = { pages.size })
@@ -186,8 +175,8 @@ private fun Onboarding(onFinish: () -> Unit) {
             }
 
             // dots + Next
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(pages.size) { i ->
                         val active = pagerState.currentPage == i
                         Box(
@@ -212,8 +201,8 @@ private fun Onboarding(onFinish: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = K.Mint, contentColor = Color(0xFF06231A)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 28.dp, vertical = 22.dp)
-                        .height(54.dp)
+                        .padding(vertical = 22.dp)
+                        .height(56.dp)
                         .pressScale(),
                 ) {
                     Text(
@@ -232,37 +221,41 @@ private fun OnboardingPage(page: Page) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .background(Brush.linearGradient(listOf(Mint.copy(alpha = 0.22f), Color.Transparent)), RoundedCornerShape(22.dp))
-                .background(Color(0xFF10231D), RoundedCornerShape(22.dp))
-                .padding(1.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(page.badge, color = Mint, fontSize = 30.sp)
-        }
-        Spacer(Modifier.height(26.dp))
+        // Eyebrow pill
         Text(
-            page.title,
-            color = TextHi,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.ExtraBold,
-            lineHeight = 36.sp,
-            textAlign = TextAlign.Center,
+            page.eyebrow,
+            color = Mint,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.3.sp,
+            modifier = Modifier
+                .background(K.MintDim, K.rFull)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(20.dp))
+        // Headline with one accent phrase
+        Text(
+            buildAnnotatedString {
+                append(page.title)
+                withStyle(SpanStyle(color = Mint)) { append(page.accent) }
+            },
+            color = TextHi,
+            fontSize = 44.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 48.sp,
+            letterSpacing = (-1).sp,
+        )
+        Spacer(Modifier.height(16.dp))
         Text(
             page.body,
-            color = TextLo,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            textAlign = TextAlign.Center,
+            color = K.Text,
+            fontSize = 16.sp,
+            lineHeight = 24.sp,
         )
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(24.dp))
     }
 }
