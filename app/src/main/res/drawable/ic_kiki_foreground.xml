@@ -23,9 +23,6 @@
         </path>
         <!-- shine -->
         <path android:fillColor="#8CFFFFFF" android:pathData="M25,19 a3,4.5 0 1,0 0.01,0 Z" />
-        <!-- blush -->
-        <path android:fillColor="#73EE9C6C" android:pathData="M24.5,51 a3,1.7 0 1,0 0.01,0 Z" />
-        <path android:fillColor="#73EE9C6C" android:pathData="M47.5,51 a3,1.7 0 1,0 0.01,0 Z" />
         <!-- eyes -->
         <path android:fillColor="#FF121212" android:pathData="M29,37.5 a2.3,2.3 0 0,1 2.3,2.3 v6.4 a2.3,2.3 0 0,1 -4.6,0 v-6.4 a2.3,2.3 0 0,1 2.3,-2.3 Z" />
         <path android:fillColor="#FF121212" android:pathData="M43,37.5 a2.3,2.3 0 0,1 2.3,2.3 v6.4 a2.3,2.3 0 0,1 -4.6,0 v-6.4 a2.3,2.3 0 0,1 2.3,-2.3 Z" />

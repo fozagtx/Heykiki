@@ -35,7 +35,7 @@ import kotlin.math.sin
 
 /**
  * Kiki, the mascot: one soft lavender mouse-pointer silhouette with two tall pill eyes.
- * Soft gradient body with a shine, blush and a tiny mouth; mood shows in the eyes, mouth and motion.
+ * Soft gradient body with a shine and a tiny mouth; mood shows in the eyes, mouth and motion.
  *  IDLE     slow float, blinks every ~3.5s
  *  THINKING eyes look up-right and narrow, slow tilt
  *  READING  eyes glance left and right
@@ -132,11 +132,6 @@ fun Mascot(mood: Mood, size: Dp) {
                     topLeft = Offset(22f * u, 19f * u),
                     size = Size(6f * u, 9f * u),
                 )
-                // Blush
-                if (mood != Mood.ERROR) {
-                    drawOval(P.Peach.copy(alpha = 0.45f), Offset(21.5f * u, 51f * u), Size(6f * u, 3.4f * u))
-                    drawOval(P.Peach.copy(alpha = 0.45f), Offset(44.5f * u, 51f * u), Size(6f * u, 3.4f * u))
-                }
                 drawEyes(mood, u, wave, blink)
                 drawMouth(mood, u)
             }
