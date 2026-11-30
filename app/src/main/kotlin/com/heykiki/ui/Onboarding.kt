@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -130,24 +133,17 @@ private fun Splash(onFinish: () -> Unit) {
 
 // ---------- Onboarding ----------
 
-private data class Page(val title: String, val body: String, val art: @Composable () -> Unit)
+/** One onboarding page: copy + what the collage acts out (mascot mood, tiles the pointer taps). */
+private data class Page(val title: String, val body: String, val mood: Mood, val targets: List<Int>)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Onboarding(onFinish: () -> Unit) {
+    // Tiles: 0 music, 1 doc, 2 messages, 3 search, 4 Kiki, 5 map, 6 post, 7 calendar, 8 camera
     val pages = listOf(
-        Page(
-            "AI you own.",
-            "Kiki is your own agent. It lives on your phone and works your apps, not someone else's.",
-        ) { OwnArt() },
-        Page(
-            "Cloud or offline. You pick.",
-            "Kiki uses the cloud for big tasks. Need privacy? Turn on airplane mode and it keeps working on your phone.",
-        ) { ModeArt() },
-        Page(
-            "Does it for you.",
-            "Tell Kiki what you want. It taps, types and scrolls in your apps, and shows if each step ran on the phone or in the cloud.",
-        ) { AppsArt() },
+        Page("AI you own.", "Your own agent that works your apps for you.", Mood.IDLE, listOf(3, 2, 6, 8)),
+        Page("Cloud or offline.\nYou pick.", "Big tasks use the cloud. Private ones stay on your phone.", Mood.READING, listOf(1, 7, 1, 5)),
+        Page("Watch it work.", "Kiki searches, reads, types and taps. You see every step.", Mood.ACTING, listOf(3, 1, 2, 6)),
     )
     val pager = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
@@ -157,122 +153,102 @@ private fun Onboarding(onFinish: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(P.Paper)
-            .systemBarsPadding()
-            .padding(horizontal = 28.dp),
+            .navigationBarsPadding(),
     ) {
-        Spacer(Modifier.height(20.dp))
-        Logo()
-
         HorizontalPager(state = pager, modifier = Modifier.weight(1f)) { i ->
             val p = pages[i]
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                p.art()
-                Spacer(Modifier.height(36.dp))
-                Text(p.title, color = P.Ink, fontFamily = Serif, fontSize = 46.sp, lineHeight = 50.sp)
-                Spacer(Modifier.height(16.dp))
-                Text(p.body, color = P.InkSoft, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp)
+            Column(Modifier.fillMaxSize()) {
+                // Top bar: brand badge left, Skip right (kept off the collage so nothing is covered)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        Modifier
+                            .background(P.Ink, RoundedCornerShape(999.dp))
+                            .padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        KikiMark(20.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text("heykiki", color = P.Paper, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (!last) {
+                        Text(
+                            "Skip",
+                            color = P.Ink,
+                            fontFamily = Sans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            modifier = Modifier.clickable(onClick = onFinish).padding(horizontal = 8.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+                // Collage, edge to edge, like a photo grid
+                AgentCollage(p.mood, p.targets, Modifier.fillMaxWidth().weight(0.6f))
+                // Copy, centred under the collage
+                Column(
+                    Modifier.fillMaxWidth().weight(0.4f).padding(horizontal = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        p.title,
+                        color = P.Ink,
+                        fontFamily = Serif,
+                        fontSize = 36.sp,
+                        lineHeight = 40.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        p.body,
+                        color = K.TextLo,
+                        fontFamily = Sans,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 16.sp,
+                        lineHeight = 23.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
 
-        // Footer: hairline, quiet text left, round ink arrow right
-        Box(Modifier.fillMaxWidth().height(1.dp).background(P.Line))
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (last) "Get started" else "Skip",
-                color = P.Ink,
-                fontFamily = Sans,
-                fontWeight = FontWeight.Medium,
-                fontSize = 15.sp,
-                modifier = Modifier.weight(1f).clickable(onClick = onFinish).padding(vertical = 12.dp),
-            )
-            Box(
-                Modifier
-                    .size(52.dp)
-                    .pressScale()
-                    .background(P.Ink, CircleShape)
-                    .clickable {
-                        if (last) onFinish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.ArrowForward, contentDescription = if (last) "Get started" else "Next", tint = P.Paper)
+        // Page dots
+        Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(pages.size) { i ->
+                Box(
+                    Modifier
+                        .size(if (pager.currentPage == i) 22.dp else 7.dp, 7.dp)
+                        .background(if (pager.currentPage == i) P.Ink else P.Line, RoundedCornerShape(999.dp)),
+                )
             }
         }
-    }
-}
 
-// ---------- Page art ----------
-
-@Composable
-private fun Pill(text: String, color: Color) {
-    Text(
-        text,
-        color = P.Ink,
-        fontFamily = Sans,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        modifier = Modifier.background(color, RoundedCornerShape(999.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
-    )
-}
-
-@Composable
-private fun Dot(color: Color, icon: ImageVector, size: Dp = 84.dp) {
-    Box(Modifier.size(size).background(color, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = P.Ink, modifier = Modifier.size(size * 0.38f))
-    }
-}
-
-@Composable
-private fun ModeArt() {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Pill("Cloud", P.Sage)
-            Spacer(Modifier.width(8.dp))
-            Pill("Offline", P.Lavender)
-        }
-        Spacer(Modifier.height(28.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
-            Dot(P.Sage, Icons.Outlined.Cloud, 110.dp)
-            Dot(P.Lavender, Icons.Outlined.AirplanemodeActive, 110.dp)
-        }
-    }
-}
-
-@Composable
-private fun OwnArt() {
-    // Arch doorway with the heykiki pointer inside
-    Box(Modifier.size(width = 180.dp, height = 200.dp)) {
+        // Full-width Next button
         Box(
             Modifier
-                .size(width = 150.dp, height = 190.dp)
-                .background(P.Butter, RoundedCornerShape(topStart = 75.dp, topEnd = 75.dp)),
-        )
-        Box(
-            Modifier
-                .offset(x = 30.dp, y = 50.dp)
-                .size(width = 120.dp, height = 150.dp)
-                .background(P.Forest, RoundedCornerShape(topStart = 60.dp, topEnd = 60.dp)),
+                .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 20.dp)
+                .fillMaxWidth()
+                .height(58.dp)
+                .pressScale()
+                .background(P.Ink, RoundedCornerShape(18.dp))
+                .clickable {
+                    if (last) onFinish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                },
             contentAlignment = Alignment.Center,
         ) {
-            KikiMark(56.dp)
-        }
-    }
-}
-
-@Composable
-private fun AppsArt() {
-    Column(verticalArrangement = Arrangement.spacedBy((-6).dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-            Dot(P.Forest, Icons.Outlined.ChatBubbleOutline)
-            Dot(P.Butter, Icons.Outlined.Map)
-            Dot(P.Lavender, Icons.Outlined.PhotoCamera)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-            Dot(P.Sage, Icons.Outlined.Call)
-            Dot(P.Peach, Icons.Outlined.MusicNote)
+            Text(
+                if (last) "Get started" else "Next",
+                color = P.Paper,
+                fontFamily = Sans,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+            )
         }
     }
 }

@@ -59,7 +59,7 @@ While Kiki works in another app, a card appears right in the chat: the app's nam
 ## A look inside
 
 <p align="center">
-  <img src="docs/screenshots/walkthrough.gif" width="280" alt="Walkthrough of the heykiki splash and onboarding" />
+  <img src="docs/screenshots/walkthrough.gif" width="280" alt="Onboarding: Kiki's pointer moves across a collage of apps, searching, reading, typing and posting" />
 </p>
 
 <table>
@@ -67,7 +67,7 @@ While Kiki works in another app, a card appears right in the chat: the app's nam
     <td align="center"><img src="docs/screenshots/splash.png" width="200" /><br/><sub>Splash</sub></td>
     <td align="center"><img src="docs/screenshots/page1.png" width="200" /><br/><sub>AI you own</sub></td>
     <td align="center"><img src="docs/screenshots/page2.png" width="200" /><br/><sub>Cloud or offline</sub></td>
-    <td align="center"><img src="docs/screenshots/page3.png" width="200" /><br/><sub>Does it for you</sub></td>
+    <td align="center"><img src="docs/screenshots/page3.png" width="200" /><br/><sub>Watch it work</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/chat-empty.png" width="200" /><br/><sub>Chat, ready for a task</sub></td>
