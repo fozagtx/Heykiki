@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.util.LruCache
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -23,6 +24,9 @@ class KikiAccessibilityService : AccessibilityService() {
         var instance: KikiAccessibilityService? = null
             private set
 
+        /** Reactive connection state so the UI recomposes when the service binds. */
+        val connected = MutableStateFlow(false)
+
         fun isReady(): Boolean = instance != null
 
         /** Opens system Accessibility settings so the user can enable Kiki. */
@@ -34,13 +38,26 @@ class KikiAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        connected.value = true
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        if (instance === this) {
+            instance = null
+            connected.value = false
+        }
+        return super.onUnbind(intent)
+    }
+
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        if (instance === this) instance = null
+        if (instance === this) {
+            instance = null
+            connected.value = false
+        }
         super.onDestroy()
     }
 

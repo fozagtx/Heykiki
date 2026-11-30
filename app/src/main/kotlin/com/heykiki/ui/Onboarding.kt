@@ -208,13 +208,13 @@ private fun Onboarding(onFinish: () -> Unit) {
                             onFinish()
                         }
                     },
-                    enabled = true,
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Color.Black),
+                    shape = K.rFull,
+                    colors = ButtonDefaults.buttonColors(containerColor = K.Mint, contentColor = Color(0xFF06231A)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 28.dp, vertical = 22.dp)
-                        .height(54.dp),
+                        .height(54.dp)
+                        .pressScale(),
                 ) {
                     Text(
                         if (pagerState.currentPage < pages.size - 1) "Next" else "Start",
