@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -34,7 +35,7 @@ import kotlin.math.sin
 
 /**
  * Kiki, the mascot: one soft lavender mouse-pointer silhouette with two tall pill eyes.
- * No mouth, no outline; mood shows only through the eyes and body motion.
+ * Soft gradient body with a shine, blush and a tiny mouth; mood shows in the eyes, mouth and motion.
  *  IDLE     slow float, blinks every ~3.5s
  *  THINKING eyes look up-right and narrow, slow tilt
  *  READING  eyes glance left and right
@@ -120,8 +121,24 @@ fun Mascot(mood: Mood, size: Dp) {
 
         translate(top = lift * u) {
             rotate(tilt, pivot = Offset(46f * u, 50f * u)) {
-                drawPath(kikiPath(u), P.Lavender)
+                // Soft toy feel: lighter on top, deeper lavender below
+                drawPath(
+                    kikiPath(u),
+                    Brush.verticalGradient(listOf(KikiTop, KikiBottom), startY = 12f * u, endY = 82f * u),
+                )
+                // Small shine on the head
+                drawOval(
+                    Color.White.copy(alpha = 0.55f),
+                    topLeft = Offset(22f * u, 19f * u),
+                    size = Size(6f * u, 9f * u),
+                )
+                // Blush
+                if (mood != Mood.ERROR) {
+                    drawOval(P.Peach.copy(alpha = 0.45f), Offset(21.5f * u, 51f * u), Size(6f * u, 3.4f * u))
+                    drawOval(P.Peach.copy(alpha = 0.45f), Offset(44.5f * u, 51f * u), Size(6f * u, 3.4f * u))
+                }
                 drawEyes(mood, u, wave, blink)
+                drawMouth(mood, u)
             }
         }
     }
@@ -134,7 +151,7 @@ fun Mascot(mood: Mood, size: Dp) {
 private val SHAPE = listOf(
     18f to 12f, 18f to 80f, 35f to 69f, 41f to 82f, 53f to 77f, 47f to 65f, 82f to 62f,
 )
-private val RADII = listOf(10f, 9f, 5f, 5f, 5f, 5f, 10f)
+private val RADII = listOf(16f, 13f, 7f, 7f, 7f, 7f, 15f)
 
 private fun kikiPath(u: Float): Path = Path().apply {
     val n = SHAPE.size
@@ -153,7 +170,7 @@ private fun kikiPath(u: Float): Path = Path().apply {
 
 // Eye placement: centre x 36, y 45, spacing 14, pill 4.6 x 11
 private const val EYE_X = 36f
-private const val EYE_Y = 46f
+private const val EYE_Y = 43f
 private const val EYE_GAP = 14f
 private const val EYE_W = 4.6f
 private const val EYE_H = 11f
@@ -192,6 +209,37 @@ private fun DrawScope.drawEyes(mood: Mood, u: Float, wave: Float, blink: Float) 
                     cornerRadius = CornerRadius(EYE_W / 2 * u),
                 )
             }
+        }
+    }
+}
+
+private val KikiTop = Color(0xFFE4D6FB)
+private val KikiBottom = Color(0xFFB596EA)
+
+/** Tiny mouth: a smile most of the time, a bigger grin when done, an "o" when thinking, a wobble on error. */
+private fun DrawScope.drawMouth(mood: Mood, u: Float) {
+    val cx = EYE_X
+    val y = 54f
+    val stroke = Stroke(2.6f * u, cap = StrokeCap.Round)
+    when (mood) {
+        Mood.THINKING -> drawCircle(P.Ink, 1.8f * u, Offset(cx * u, (y + 1f) * u))
+        Mood.ERROR -> drawPath(
+            Path().apply {
+                moveTo((cx - 4f) * u, (y + 2f) * u)
+                quadraticBezierTo(cx * u, (y - 1.5f) * u, (cx + 4f) * u, (y + 2f) * u)
+            },
+            P.Ink, style = stroke,
+        )
+        else -> {
+            val w = if (mood == Mood.DONE) 5f else 3.5f
+            val d = if (mood == Mood.DONE) 5f else 3.5f
+            drawPath(
+                Path().apply {
+                    moveTo((cx - w) * u, y * u)
+                    quadraticBezierTo(cx * u, (y + d) * u, (cx + w) * u, y * u)
+                },
+                P.Ink, style = stroke,
+            )
         }
     }
 }

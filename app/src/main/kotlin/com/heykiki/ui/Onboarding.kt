@@ -45,6 +45,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
@@ -113,20 +115,32 @@ private fun Logo() {
 
 @Composable
 private fun Splash(onFinish: () -> Unit) {
-    var visible by remember { mutableStateOf(false) }
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(700, easing = EaseOutStrong), label = "a")
+    var step by remember { mutableIntStateOf(0) }
+    val kikiIn by animateFloatAsState(if (step >= 1) 1f else 0f, tween(600, easing = EaseOutStrong), label = "kiki")
+    val nameIn by animateFloatAsState(if (step >= 2) 1f else 0f, tween(500, easing = EaseOutStrong), label = "name")
 
     LaunchedEffect(Unit) {
-        visible = true
-        delay(1600)
+        step = 1
+        delay(550)
+        step = 2
+        delay(1300)
         onFinish()
     }
 
-    Box(Modifier.fillMaxSize().background(P.Paper), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.alpha(alpha)) {
-            KikiMark(72.dp)
-            Spacer(Modifier.height(20.dp))
-            Text("heykiki", color = P.Ink, fontFamily = Serif, fontSize = 44.sp)
+    // Big Kiki on a strong colour, name fades in underneath
+    Box(Modifier.fillMaxSize().background(P.Forest), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.alpha(kikiIn).scale(0.8f + 0.2f * kikiIn)) {
+                Mascot(if (step >= 2) Mood.DONE else Mood.IDLE, 176.dp)
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "heykiki",
+                color = P.Paper,
+                fontFamily = Serif,
+                fontSize = 48.sp,
+                modifier = Modifier.alpha(nameIn).offset(y = ((1f - nameIn) * 12).dp),
+            )
         }
     }
 }

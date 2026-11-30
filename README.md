@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/screenshots/splash.png" width="140" alt="heykiki splash: Kiki on green" /></p>
+
 <h1 align="center">heykiki</h1>
 
 <p align="center">
@@ -49,6 +51,8 @@ One screen for everything: ask, watch Kiki work, open the app, check your setup.
 <br/>
 
 ## Meet Kiki
+
+<p align="center"><img src="docs/screenshots/app-icon.png" width="80%" alt="heykiki app icon on a home screen" /></p>
 
 Kiki's face tells you what it's doing, so you're never left guessing.
 
