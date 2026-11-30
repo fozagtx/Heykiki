@@ -4,8 +4,7 @@
 
 <p align="center">
   <b>AI you own.</b><br/>
-  An Android agent that works your apps for you.<br/>
-  Cloud when you need power. On your phone when you need privacy.
+  An Android agent that works your apps. On-device when it can, cloud when it must.
 </p>
 
 <p align="center">

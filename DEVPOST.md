@@ -1,6 +1,6 @@
 # heykiki
 
-An Android agent that works your apps, on your phone or in the cloud.
+An Android agent that works your apps. On-device when it can, cloud when it must.
 
 ---
 
