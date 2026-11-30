@@ -89,7 +89,7 @@ Free tier limits are per project, not per user. Everyone who installs the APK sh
 
 ## Testing
 
-**Download:** https://github.com/fozagtx/Heykiki/releases/download/v0.1.2/heykiki-v0.1.2.apk
+**Download:** https://github.com/fozagtx/Heykiki/releases/download/v0.1.3/heykiki-v0.1.3.apk
 
 No credentials needed. Sign-in is anonymous and automatic.
 

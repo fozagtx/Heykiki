@@ -25,7 +25,7 @@
 
 ## Test it now
 
-**[Download the APK (v0.1.2)](https://github.com/fozagtx/Heykiki/releases/download/v0.1.2/heykiki-v0.1.2.apk)** · Android 8.0+ · signed test build, not a store release
+**[Download the APK (v0.1.3)](https://github.com/fozagtx/Heykiki/releases/download/v0.1.3/heykiki-v0.1.3.apk)** · Android 8.0+ · signed test build, not a store release
 
 **No credentials needed.** Sign-in is anonymous and automatic, so there is nothing to log into.
 
