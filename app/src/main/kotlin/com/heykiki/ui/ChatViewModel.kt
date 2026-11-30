@@ -40,9 +40,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             Telemetry.ensureSignedIn()
             withContext(Dispatchers.IO) {
-                val status = NanoBrain.ensureModel()
-                _onDeviceReady.value = status != com.google.firebase.ai.ondevice.OnDeviceModelStatus.UNAVAILABLE
-                NanoBrain.warmUp()
+                // Gracefully degrade on devices without Gemini Nano (emulators,
+                // unsupported hardware): the app stays cloud-only there.
+                val status = runCatching { NanoBrain.ensureModel() }
+                    .getOrDefault(com.google.firebase.ai.ondevice.OnDeviceModelStatus.UNAVAILABLE)
+                _onDeviceReady.value = status == com.google.firebase.ai.ondevice.OnDeviceModelStatus.AVAILABLE
+                runCatching { NanoBrain.warmUp() }
             }
         }
     }
@@ -56,7 +59,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val screen = KikiAccessibilityService.instance
         addMessage("Summarize this screen", fromUser = true)
         if (screen == null) {
-            addMessage("Kiki can't see your screen yet — enable it in Accessibility settings.", false)
+            addMessage("Kiki can't see your screen yet: enable it in Accessibility settings.", false)
             return
         }
         _busy.value = true
@@ -88,7 +91,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
         val screen = KikiAccessibilityService.instance
         if (screen == null) {
-            addMessage("Kiki can't operate apps yet — enable \"Kiki Phone Control\" in Accessibility settings.", false)
+            addMessage("Kiki can't operate apps yet: enable \"Kiki Phone Control\" in Accessibility settings.", false)
             return
         }
 

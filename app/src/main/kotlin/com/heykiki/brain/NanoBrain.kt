@@ -17,7 +17,7 @@ import kotlinx.serialization.Serializable
 /**
  * The on-device half of Kiki's brain: Gemini Nano via Firebase AI Logic hybrid
  * inference (ML Kit Prompt API under the hood). Everything here runs free,
- * offline and private — the airplane-mode tier.
+ * offline and private: the airplane-mode tier.
  */
 @OptIn(com.google.firebase.ai.type.PublicPreviewAPI::class)
 object NanoBrain {
@@ -71,7 +71,7 @@ object NanoBrain {
             onDeviceConfig = OnDeviceConfig(mode = InferenceMode.ONLY_ON_DEVICE),
         )
 
-    /** Summarize the visible screen — the airplane-mode hero feature. */
+    /** Summarize the visible screen: the airplane-mode hero feature. */
     suspend fun summarizeScreen(rawScreenText: String): NanoResult<String> {
         val prompt = "Summarize what is currently on this phone screen in at most 4 short sentences, plain text:\n\n${rawScreenText.take(3000)}"
         val response = nanoModel().generateContent(prompt)

@@ -62,7 +62,7 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                     Column {
                         Text("heykiki", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5CF2C7))
                         Text(
-                            if (onDeviceReady) "✦ Gemini Nano ready — works offline" else "☁ cloud-only device",
+                            if (onDeviceReady) "✦ Gemini Nano ready: works offline" else "☁ cloud-only device",
                             fontSize = 12.sp,
                             color = Color(0xFF9BA1AD),
                         )
