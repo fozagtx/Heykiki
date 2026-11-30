@@ -23,7 +23,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * route anything Nano supports to the local model.
  */
 @OptIn(com.google.firebase.ai.type.PublicPreviewAPI::class)
-class CloudBrain(private val cloudModelName: String = "gemini-3.1-flash-lite") {
+class CloudBrain(private val cloudModelName: String = "gemini-3.8-flash") {
 
     data class StepLog(val action: String, val result: String, val tier: NanoBrain.Tier)
 

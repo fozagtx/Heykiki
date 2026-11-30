@@ -23,7 +23,7 @@ import kotlinx.serialization.Serializable
 object NanoBrain {
 
     private const val TAG = "KikiNano"
-    private const val MODEL = "gemini-3.1-flash-lite"
+    private const val MODEL = "gemini-3.8-flash"
 
     /** How the app presents which tier answered a step. */
     enum class Tier { ON_DEVICE, CLOUD }
