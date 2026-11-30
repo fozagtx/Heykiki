@@ -119,7 +119,6 @@ private fun Splash(onFinish: () -> Unit) {
 // ---------- Onboarding ----------
 
 private data class Page(
-    val eyebrow: String,
     val title: String,
     val accent: String,
     val body: String,
@@ -130,22 +129,19 @@ private data class Page(
 private fun Onboarding(onFinish: () -> Unit) {
     val pages = listOf(
         Page(
-            eyebrow = "Meet Kiki",
-            title = "The agent\nthat's ",
-            accent = "yours.",
-            body = "Kiki lives on your phone, not in somebody else's cloud.",
+            title = "Works without\n",
+            accent = "internet.",
+            body = "Turn on airplane mode. Kiki still reads your screen and tells you what's on it.",
         ),
         Page(
-            eyebrow = "Private by default",
-            title = "Works even\n",
-            accent = "offline.",
-            body = "Gemini Nano runs on your device, so Kiki still reads your screen in airplane mode.",
+            title = "Stays on\n",
+            accent = "your phone.",
+            body = "Reading and summarizing your screen happens on the phone. It's free and private.",
         ),
         Page(
-            eyebrow = "Hands-free",
-            title = "Taps your\n",
-            accent = "apps for you.",
-            body = "Kiki sees your screen and taps, types and scrolls. Every step shows where it ran.",
+            title = "Does it\n",
+            accent = "for you.",
+            body = "Tell Kiki what you want. It taps, types and scrolls in your apps. Harder tasks use the cloud, and Kiki says when.",
         ),
     )
     val pagerState = rememberPagerState(pageCount = { pages.size })
@@ -225,18 +221,6 @@ private fun OnboardingPage(page: Page) {
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center,
     ) {
-        // Eyebrow pill
-        Text(
-            page.eyebrow,
-            color = Mint,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.3.sp,
-            modifier = Modifier
-                .background(K.MintDim, K.rFull)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-        Spacer(Modifier.height(20.dp))
         // Headline with one accent phrase
         Text(
             buildAnnotatedString {
