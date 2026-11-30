@@ -1,54 +1,150 @@
-# heykiki
+<p align="center"><img src="docs/screenshots/splash.png" width="140" alt="heykiki splash: Kiki on green" /></p>
 
-**The AI agent that still works when the internet doesn't.**
+<h1 align="center">heykiki</h1>
 
-heykiki is an on-device-first Android AI agent inspired by [Mika](https://github.com/wangzan101/Mika) (Apache-2.0). Turn on airplane mode and Kiki still reads your screen, summarizes your chats and operates your apps: free and private, because it runs **Gemini Nano on your phone**. Only genuinely hard thinking falls back to cloud Gemini through Firebase AI Logic's hybrid inference.
+<p align="center">
+  <b>AI you own.</b><br/>
+  An Android agent that works your apps for you.<br/>
+  Cloud when you need power. On your phone when you need privacy.
+</p>
 
-## The problem
+<p align="center">
+  <a href="#get-started"><b>Get started</b></a> ·
+  <a href="#how-it-works">How it works</a>
+</p>
 
-Cloud AI agents die without connectivity: subway, airplane, travel abroad, rural areas. Meanwhile modern Pixels ship with a capable on-device model that apps rarely use. heykiki routes *every step* of a task to the tier it deserves:
+<p align="center">
+  <img src="docs/screenshots/banner.png" alt="heykiki onboarding: AI you own, Cloud or offline, Watch it work" width="100%" />
+</p>
 
-| Tier | What runs there | Why |
+<br/>
+
+## What Kiki does
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>🖱️ Works your apps</h3>
+      Say <i>"Tell Sam I'm running late."</i> Kiki opens Messages, types and sends, one step at a time.
+    </td>
+    <td width="33%" valign="top">
+      <h3>👀 Shows everything</h3>
+      A live card shows the app Kiki is in and what it sees. Tap <b>Open</b> to jump there.
+    </td>
+    <td width="33%" valign="top">
+      <h3>✈️ Works offline</h3>
+      In airplane mode Kiki still reads and sums up your screen with Gemini Nano. Free and private.
+    </td>
+  </tr>
+</table>
+
+<br/>
+
+## The dashboard
+
+One screen for everything: ask, watch Kiki work, open the app, check your setup.
+
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" width="100%" alt="Chat ready, Kiki working, task done, setup sheet" />
+</p>
+
+<br/>
+
+## Routines
+
+Give Kiki a task and a time: *"Every weekday at 8:30, tell me my unread messages."* If your phone is locked, Kiki waits and starts the moment you unlock. A notification lets you skip it.
+
+<p align="center">
+  <img src="docs/screenshots/routines.png" width="100%" alt="Routines: empty state, list, new routine editor, waiting notification on the lock screen" />
+</p>
+
+<br/>
+
+## Meet Kiki
+
+<p align="center"><img src="docs/screenshots/app-icon.png" width="80%" alt="heykiki app icon on a home screen" /></p>
+
+Kiki's face tells you what it's doing, so you're never left guessing.
+
+<p align="center">
+  <img src="docs/screenshots/mascot-moods.png" width="80%" alt="Kiki, a lavender pointer with two eyes, in six moods" />
+</p>
+
+<br/>
+
+## First run
+
+A short tour where Kiki's pointer shows what it can do: search, read, type and post.
+
+<p align="center">
+  <img src="docs/screenshots/walkthrough.gif" width="260" alt="Onboarding: Kiki's pointer moves across a collage of apps" />
+</p>
+
+<br/>
+
+## Cloud or phone. You pick.
+
+|  | **Cloud** | **On your phone** |
 |---|---|---|
-| ✦ On-device (Gemini Nano) | Screen classification, element matching, screen summarization | Free · private · works offline · <1s |
-| ☁ Cloud (Gemini Flash) | Multi-step planning, tool calling, world knowledge | Needs reasoning the local model can't do |
+| Model | Gemini Flash | Gemini Nano |
+| Best for | Multi-step tasks in your apps | Reading and summing up your screen |
+| Internet | Needed | Not needed |
+| Cost | API usage | Free |
+| Privacy | Sent to Google's Gemini API | Stays on the phone |
 
-The routing is visible in the product: every reply carries a badge (`✦ ran on-device · free · private` or `☁ ran in cloud`), and every step is logged.
+<br/>
 
-## Built with
+## Get started
 
-- **Firebase AI Logic** (`firebase-ai` 18.2.0): cloud Gemini Developer API backend, function calling, structured output
-- **Firebase AI Logic On-Device** (`firebase-ai-ondevice` 16.0.0-beta08): Gemini Nano via ML Kit Prompt API / AICore
-- **Firebase App Check** (debug provider for dev; Play Integrity for production)
-- **Firebase Auth** (anonymous), **Firestore** (step telemetry: the hybrid ledger), **Remote Config** (ready for routing policy)
-- Kotlin 2.4 · Jetpack Compose · AccessibilityService for eyes & hands on other apps
+1. Create a Firebase project. Turn on **AI Logic** (Gemini Developer API) and **App Check**.
+2. Put your `google-services.json` in `app/`.
+3. Build and install:
+   ```bash
+   ./gradlew installDebug
+   ```
+4. On the phone: **Settings → Accessibility → Kiki Phone Control → On**.
 
-## The agent loop
+**Try it offline:** turn on airplane mode, open any app, come back and tap the 👁 button.
+
+**Needs:** Android 8.0+. Offline mode needs a phone with Gemini Nano (recent Pixels). Screen previews need Android 11+.
+
+<br/>
+
+## How it works
 
 ```
-user task → Nano classifies the task (on-device, offline-capable)
-          ├─ SUMMARIZE_SCREEN → Nano summarizes the raw screen text → done (no network!)
-          └─ ACTION_TASK      → cloud loop with function calls:
-                screen table (@eN elements from accessibility tree)
-                  ↓ Gemini (cloud, tool calling)
-                tap @e5 / type @e2 "…" / scroll / back / open_app
-                  ↓ executed via AccessibilityService (click → gesture fallback)
-                result appended → repeat until done()
+you ask Kiki something
+   │
+   ▼
+Gemini Nano sorts the request (on the phone, works offline)
+   ├─ "sum up my screen"       → Nano reads the screen → answer. No network.
+   └─ "do something in an app" → cloud loop:
+         read the screen as a list of elements (@e1 Button "Send")
+           ↓ Gemini Flash picks the next step
+         tap · type · scroll · back · open app
+           ↓ done through Android Accessibility
+         repeat until finished
 ```
 
-## Screens architecture
+<details>
+<summary><b>Under the hood</b></summary>
 
-The screen is read as a compact numbered-element table (`@e1 Button "Send" clickable`), the pattern proven by Mika: the model plans over text, not screenshots. Taps prefer real accessibility clicks and fall back to injected gestures; typing uses `ACTION_SET_TEXT`.
+<br/>
 
-## Run it
+- **Kotlin** + **Jetpack Compose**
+- **Firebase AI Logic** (`firebase-ai` 18.2.0): cloud Gemini with function calling
+- **Firebase AI Logic On-Device** (`firebase-ai-ondevice` 16.0.0-beta08): Gemini Nano
+- **Firebase App Check**, **Auth** (anonymous), **Firestore** (step log), **Remote Config**
+- **AccessibilityService**: reads the screen as text and acts on other apps. Taps use real clicks first, then gestures. Typing uses `ACTION_SET_TEXT`.
+- **Screen previews**: `takeScreenshot` (Android 11+), scaled down and kept in memory only. The agent itself reads text, not images.
+- **Type**: Gloock + Manrope (SIL Open Font License)
 
-1. Create a Firebase project, enable AI Logic (Gemini Developer API) and App Check enforcement.
-2. Drop your `google-services.json` into `app/`.
-3. Build & install: `./gradlew installDebug`
-4. Enable **Kiki Phone Control** in Accessibility settings.
-5. On a supported Pixel, the app checks + downloads the on-device model on first launch ("✦ Gemini Nano ready: works offline").
-6. **The demo:** turn on airplane mode → tap *"✦ Summarize screen"* → it works. ☁ never leaves the phone.
+</details>
+
+<br/>
+
+> **About the images:** these are design previews made from the app's real colours, fonts and copy. The conversations and app screens in them are examples. Device recordings are coming.
 
 ## License
 
-Apache-2.0 (see [LICENSE](LICENSE)). Architecture patterns adapted from [Mika](https://github.com/wangzan101/Mika).
+Apache-2.0. See [LICENSE](LICENSE). Architecture patterns adapted from [Mika](https://github.com/wangzan101/Mika) (Apache-2.0).

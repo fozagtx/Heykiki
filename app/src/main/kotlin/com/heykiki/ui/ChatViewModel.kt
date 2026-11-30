@@ -23,13 +23,22 @@ data class KikiMessage(
     val fromUser: Boolean,
     val tier: NanoBrain.Tier? = null,
     val steps: List<StepLogUi> = emptyList(),
+    /** App Kiki worked in for this reply (package name), if any. */
+    val app: String? = null,
+    /** Last screen Kiki saw in that app. In memory only, never saved. */
+    val preview: android.graphics.Bitmap? = null,
 )
+
+/** What Kiki is doing right now; drives the mascot and its status line. */
+enum class Mood { IDLE, THINKING, READING, ACTING, DONE, ERROR }
+
+data class KikiStatus(val mood: Mood, val label: String)
 
 @Serializable
 private data class StoredStep(val a: String, val t: String, val d: String)
 
 @Serializable
-private data class StoredMessage(val text: String, val user: Boolean, val tier: String? = null, val steps: List<StoredStep> = emptyList())
+private data class StoredMessage(val text: String, val user: Boolean, val tier: String? = null, val steps: List<StoredStep> = emptyList(), val app: String? = null)
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -38,6 +47,58 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
+
+    private val _status = MutableStateFlow(KikiStatus(Mood.IDLE, "Ready"))
+    val status: StateFlow<KikiStatus> = _status
+
+    /** Last screen Kiki looked at (small, in memory only). */
+    private val _screenPeek = MutableStateFlow<android.graphics.Bitmap?>(null)
+    val screenPeek: StateFlow<android.graphics.Bitmap?> = _screenPeek
+
+    private fun setStatus(mood: Mood, label: String) {
+        _status.value = KikiStatus(mood, label)
+    }
+
+    /** Show the result mood briefly, then settle back to idle. */
+    private suspend fun finish(mood: Mood, label: String) {
+        setStatus(mood, label)
+        _screenPeek.value = null
+        _activeApp.value = null
+        kotlinx.coroutines.delay(2500)
+        if (!_busy.value) {
+            setStatus(Mood.IDLE, "Ready")
+            _screenPeek.value = null
+            _activeApp.value = null
+        }
+    }
+
+    /** App Kiki is working in right now (package name). */
+    private val _activeApp = MutableStateFlow<String?>(null)
+    val activeApp: StateFlow<String?> = _activeApp
+
+    private suspend fun peek(screen: KikiAccessibilityService) {
+        screen.currentPackage()?.let { _activeApp.value = it }
+        screen.captureScreen()?.let { _screenPeek.value = it }
+    }
+
+    /** Open the app Kiki was working in. */
+    fun openApp(pkg: String) {
+        val ctx = getApplication<Application>()
+        ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
+            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(it)
+        }
+    }
+
+    private fun labelFor(action: String): Pair<Mood, String> = when (action) {
+        "tap" -> Mood.ACTING to "Tapping"
+        "type" -> Mood.ACTING to "Typing"
+        "scroll" -> Mood.ACTING to "Scrolling"
+        "back" -> Mood.ACTING to "Going back"
+        "open_app" -> Mood.ACTING to "Opening an app"
+        "done", "reply" -> Mood.THINKING to "Wrapping up"
+        else -> Mood.READING to "Reading your screen"
+    }
 
     private val _onDeviceReady = MutableStateFlow(false)
     val onDeviceReady: StateFlow<Boolean> = _onDeviceReady
@@ -74,6 +135,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     fromUser = it.user,
                     tier = it.tier?.let { t -> NanoBrain.Tier.valueOf(t) },
                     steps = it.steps.map { s -> StepLogUi(s.a, NanoBrain.Tier.valueOf(s.t), s.d, 0) },
+                    app = it.app,
                 )
             }
         }
@@ -87,6 +149,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     user = it.fromUser,
                     tier = it.tier?.name,
                     steps = it.steps.map { s -> StoredStep(s.action, s.tier.name, s.detail) },
+                    app = it.app,
                 )
             }
             prefs.edit().putString("history", json.encodeToString(stored)).apply()
@@ -111,10 +174,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         _busy.value = true
+        setStatus(Mood.READING, "Reading your screen")
         viewModelScope.launch(Dispatchers.IO) {
             val t0 = System.currentTimeMillis()
             val runId = Telemetry.newRunId()
+            var ok = true
             try {
+                peek(screen)
                 val snap = screen.currentSnapshot()
                 val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
                 Telemetry.logStep(runId, 0, "summarize_screen", "ON_DEVICE", "ok", System.currentTimeMillis() - t0)
@@ -125,17 +191,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     steps = listOf(StepLogUi("summarize_screen", result.tier, "on-device", System.currentTimeMillis() - t0)),
                 )
             } catch (e: Exception) {
+                ok = false
                 addMessage("On-device summarize failed: ${e.message}", false)
             }
             _busy.value = false
+            if (ok) finish(Mood.DONE, "Done") else finish(Mood.ERROR, "Hit a snag")
         }
     }
 
     /** Run a task through the hybrid agent: Nano classifies, cloud plans + acts. */
-    fun sendTask(task: String) {
+    fun sendTask(task: String, fromRoutine: Boolean = false) {
         val text = task.trim()
         if (text.isEmpty()) return
-        addMessage(text, fromUser = true)
+        if (_busy.value) return
+        addMessage(if (fromRoutine) "Routine: $text" else text, fromUser = true)
 
         val screen = KikiAccessibilityService.instance
         if (screen == null) {
@@ -144,9 +213,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         _busy.value = true
+        setStatus(Mood.THINKING, "Thinking")
         viewModelScope.launch(Dispatchers.IO) {
             val steps = mutableListOf<StepLogUi>()
             val runId = Telemetry.newRunId()
+            var ok = true
             try {
                 // Step 1: on-device routing decision (free, offline).
                 val route = NanoBrain.routeTask(text)
@@ -154,21 +225,30 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 Telemetry.logStep(runId, 0, "route_task", "ON_DEVICE", route.value.mode, 0)
 
                 if (route.value.mode == "SUMMARIZE_SCREEN") {
+                    setStatus(Mood.READING, "Reading your screen")
+                    peek(screen)
                     val snap = screen.currentSnapshot()
                     val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
                     steps += StepLogUi("summarize_screen", result.tier, "ok", 0)
                     addMessage(result.value, false, result.tier, steps)
                 } else {
                     // Step 2: cloud agent loop with tool calls.
+                    setStatus(Mood.READING, "Reading your screen")
+                    peek(screen)
                     val summary = cloudBrain.runTask(text, screen, onStep = { stepLog ->
                         steps += StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0)
+                        val (mood, label) = labelFor(stepLog.action)
+                        setStatus(mood, label)
+                        peek(screen)
                     })
                     addMessage(summary, false, NanoBrain.Tier.CLOUD, steps)
                 }
             } catch (e: Exception) {
+                ok = false
                 addMessage("Task failed: ${e.message}", false, NanoBrain.Tier.CLOUD, steps)
             }
             _busy.value = false
+            if (ok) finish(Mood.DONE, "Done") else finish(Mood.ERROR, "Hit a snag")
         }
     }
 
@@ -178,7 +258,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         tier: NanoBrain.Tier? = null,
         steps: List<StepLogUi> = emptyList(),
     ) {
-        _messages.value = _messages.value + KikiMessage(text, fromUser, tier, steps)
+        val withApp = !fromUser && _busy.value
+        _messages.value = _messages.value + KikiMessage(
+            text, fromUser, tier, steps,
+            app = if (withApp) _activeApp.value else null,
+            preview = if (withApp) _screenPeek.value else null,
+        )
         saveHistory()
     }
 }

@@ -2,8 +2,10 @@ package com.heykiki.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,42 +14,53 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.outlined.AirplanemodeActive
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-// Shared palette (kept in sync with ChatApp.kt tokens)
-private val SplashBg = Color(0xFF0B0C10)
-private val Mint = Color(0xFF5CF2C7)
-private val Aqua = Color(0xFF2BD9F2)
-private val TextHi = Color(0xFFEEF1F6)
-private val TextLo = Color(0xFF8A90A0)
 
 /** Routes: splash -> onboarding (first run only) -> chat. */
 @Composable
@@ -63,8 +76,38 @@ fun KikiFlow(onDone: () -> Unit, prefs: android.content.SharedPreferences) {
         })
         "done" -> {
             LaunchedEffect(Unit) { onDone() }
-            Box(Modifier.fillMaxSize().background(SplashBg))
+            Box(Modifier.fillMaxSize().background(P.Paper))
         }
+    }
+}
+
+// ---------- Brand ----------
+
+/** heykiki mark: a mouse pointer, lavender fill with an ink outline. */
+@Composable
+fun KikiMark(size: Dp, fill: Color = P.Lavender, outline: Color = P.Ink) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.minDimension / 24f
+        // Pointer on a 24-unit grid, centred
+        val dx = (12f - 11.75f) * u
+        val dy = (12f - 12.2f) * u
+        fun pt(x: Float, y: Float) = Offset(x * u + dx, y * u + dy)
+        val path = Path().apply {
+            val pts = listOf(5f to 3f, 5f to 19.5f, 9.4f to 15.3f, 12.2f to 21.4f, 15.2f to 20f, 12.4f to 14f, 18.5f to 13.6f)
+            pts.forEachIndexed { i, (x, y) -> val o = pt(x, y); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
+            close()
+        }
+        drawPath(path, fill)
+        drawPath(path, outline, style = Stroke(width = 1.7f * u, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+private fun Logo() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        KikiMark(22.dp)
+        Spacer(Modifier.width(6.dp))
+        Text("heykiki", color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     }
 }
 
@@ -72,197 +115,154 @@ fun KikiFlow(onDone: () -> Unit, prefs: android.content.SharedPreferences) {
 
 @Composable
 private fun Splash(onFinish: () -> Unit) {
-    var visible by remember { mutableStateOf(false) }
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(900),
-        label = "splashAlpha",
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (visible) 1f else 0.75f,
-        animationSpec = tween(900),
-        label = "splashScale",
-    )
+    var step by remember { mutableIntStateOf(0) }
+    val kikiIn by animateFloatAsState(if (step >= 1) 1f else 0f, tween(600, easing = EaseOutStrong), label = "kiki")
+    val nameIn by animateFloatAsState(if (step >= 2) 1f else 0f, tween(500, easing = EaseOutStrong), label = "name")
 
     LaunchedEffect(Unit) {
-        visible = true
-        delay(1900)
+        step = 1
+        delay(550)
+        step = 2
+        delay(1300)
         onFinish()
     }
 
-    Box(
-        modifier = Modifier.fillMaxSize().background(SplashBg),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.alpha(alpha)) {
-            // K mark with glow ring
-            Box(
-                modifier = Modifier
-                    .size(104.dp)
-                    .scale(scale)
-                    .background(Brush.linearGradient(listOf(Mint, Aqua)), RoundedCornerShape(28.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("K", color = Color.Black, fontSize = 52.sp, fontWeight = FontWeight.Black)
+    // Big Kiki on a strong colour, name fades in underneath
+    Box(Modifier.fillMaxSize().background(P.Forest), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.alpha(kikiIn).scale(0.8f + 0.2f * kikiIn)) {
+                Mascot(if (step >= 2) Mood.DONE else Mood.IDLE, 176.dp)
             }
-            Spacer(Modifier.height(22.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "heykiki",
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    style = androidx.compose.ui.text.TextStyle(
-                        brush = Brush.linearGradient(listOf(Mint, Aqua)),
-                    ),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text("the agent you actually own", color = TextLo, fontSize = 14.sp)
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "heykiki",
+                color = P.Paper,
+                fontFamily = Serif,
+                fontSize = 48.sp,
+                modifier = Modifier.alpha(nameIn).offset(y = ((1f - nameIn) * 12).dp),
+            )
         }
-        // bottom dot
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 44.dp)
-                .alpha(alpha)
-                .size(8.dp)
-                .background(Mint, CircleShape),
-        )
     }
 }
 
 // ---------- Onboarding ----------
 
-private data class Page(
-    val badge: String,
-    val title: String,
-    val body: String,
-)
+/** One onboarding page: copy + what the collage acts out (mascot mood, tiles the pointer taps). */
+private data class Page(val title: String, val body: String, val mood: Mood, val targets: List<Int>)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Onboarding(onFinish: () -> Unit) {
+    // Tiles: 0 music, 1 doc, 2 messages, 3 search, 4 Kiki, 5 map, 6 post, 7 calendar, 8 camera
     val pages = listOf(
-        Page(
-            badge = "✦",
-            title = "Your Kiki.\nNot theirs.",
-            body = "Not a DeepSeek wrapper. Not somebody else's cloud bot.\nKiki is your own agent and it lives on your phone.",
-        ),
-        Page(
-            badge = "✈",
-            title = "It works offline.",
-            body = "Gemini Nano runs on your device. Airplane mode on?\nKiki still reads your screen, summarizes and acts.\nFree and private.",
-        ),
-        Page(
-            badge = "⚡",
-            title = "It works your apps.",
-            body = "Kiki sees your screen and taps, types and scrolls for you.\nSmall steps run on-device; hard thinking goes to the cloud.\nEvery step shows which.",
-        ),
+        Page("AI you own.", "Your own agent that works your apps for you.", Mood.IDLE, listOf(3, 2, 6, 8)),
+        Page("Cloud or offline.\nYou pick.", "Big tasks use the cloud. Private ones stay on your phone.", Mood.READING, listOf(1, 7, 1, 5)),
+        Page("Watch it work.", "Kiki searches, reads, types and taps. You see every step.", Mood.ACTING, listOf(3, 1, 2, 6)),
     )
-    val pagerState = rememberPagerState(pageCount = { pages.size })
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pager = rememberPagerState(pageCount = { pages.size })
+    val scope = rememberCoroutineScope()
+    val last = pager.currentPage == pages.size - 1
 
-    Box(Modifier.fillMaxSize().background(SplashBg)) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding(),
-        ) {
-            // Skip (top right)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onFinish) {
-                    Text("Skip", color = TextLo, fontSize = 14.sp)
-                }
-            }
-
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.weight(1f),
-            ) { page ->
-                OnboardingPage(pages[page])
-            }
-
-            // dots + Next
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(pages.size) { i ->
-                        val active = pagerState.currentPage == i
-                        Box(
-                            modifier = Modifier
-                                .size(if (active) 26.dp else 8.dp, 8.dp)
-                                .background(
-                                    if (active) Mint else Color(0xFF3A3E4A),
-                                    RoundedCornerShape(999.dp),
-                                ),
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(P.Paper)
+            .navigationBarsPadding(),
+    ) {
+        HorizontalPager(state = pager, modifier = Modifier.weight(1f)) { i ->
+            val p = pages[i]
+            Column(Modifier.fillMaxSize()) {
+                // Top bar: brand badge left, Skip right (kept off the collage so nothing is covered)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        Modifier
+                            .background(P.Ink, RoundedCornerShape(999.dp))
+                            .padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        KikiMark(20.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text("heykiki", color = P.Paper, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (!last) {
+                        Text(
+                            "Skip",
+                            color = P.Ink,
+                            fontFamily = Sans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            modifier = Modifier.clickable(onClick = onFinish).padding(horizontal = 8.dp, vertical = 8.dp),
                         )
                     }
                 }
-                Button(
-                    onClick = {
-                        if (pagerState.currentPage < pages.size - 1) {
-                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                        } else {
-                            onFinish()
-                        }
-                    },
-                    shape = K.rFull,
-                    colors = ButtonDefaults.buttonColors(containerColor = K.Mint, contentColor = Color(0xFF06231A)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 28.dp, vertical = 22.dp)
-                        .height(54.dp)
-                        .pressScale(),
+                // Collage, edge to edge, like a photo grid
+                AgentCollage(p.mood, p.targets, Modifier.fillMaxWidth().weight(0.6f))
+                // Copy, centred under the collage
+                Column(
+                    Modifier.fillMaxWidth().weight(0.4f).padding(horizontal = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        if (pagerState.currentPage < pages.size - 1) "Next" else "Start",
+                        p.title,
+                        color = P.Ink,
+                        fontFamily = Serif,
+                        fontSize = 36.sp,
+                        lineHeight = 40.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        p.body,
+                        color = K.TextLo,
+                        fontFamily = Sans,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        lineHeight = 23.sp,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun OnboardingPage(page: Page) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
+        // Page dots
+        Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(pages.size) { i ->
+                Box(
+                    Modifier
+                        .size(if (pager.currentPage == i) 22.dp else 7.dp, 7.dp)
+                        .background(if (pager.currentPage == i) P.Ink else P.Line, RoundedCornerShape(999.dp)),
+                )
+            }
+        }
+
+        // Full-width Next button
         Box(
-            modifier = Modifier
-                .size(72.dp)
-                .background(Brush.linearGradient(listOf(Mint.copy(alpha = 0.22f), Color.Transparent)), RoundedCornerShape(22.dp))
-                .background(Color(0xFF10231D), RoundedCornerShape(22.dp))
-                .padding(1.dp),
+            Modifier
+                .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 20.dp)
+                .fillMaxWidth()
+                .height(58.dp)
+                .pressScale()
+                .background(P.Ink, RoundedCornerShape(18.dp))
+                .clickable {
+                    if (last) onFinish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                },
             contentAlignment = Alignment.Center,
         ) {
-            Text(page.badge, color = Mint, fontSize = 30.sp)
+            Text(
+                if (last) "Get started" else "Next",
+                color = P.Paper,
+                fontFamily = Sans,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+            )
         }
-        Spacer(Modifier.height(26.dp))
-        Text(
-            page.title,
-            color = TextHi,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.ExtraBold,
-            lineHeight = 36.sp,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(14.dp))
-        Text(
-            page.body,
-            color = TextLo,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(40.dp))
     }
 }
