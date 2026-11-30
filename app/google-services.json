@@ -1,22 +1,21 @@
 {
-  "_comment": "REPLACE with your real google-services.json from Firebase console (Project settings > Your apps). This placeholder builds but Firebase calls will fail at runtime.",
   "project_info": {
-    "project_number": "000000000000",
-    "project_id": "heykiki-placeholder",
-    "storage_bucket": "heykiki-placeholder.appspot.com"
+    "project_number": "725927641396",
+    "project_id": "fb-ailogic26vrt-3256",
+    "storage_bucket": "fb-ailogic26vrt-3256.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+        "mobilesdk_app_id": "1:725927641396:android:31f7dec69f6f2e21a8a561",
         "android_client_info": {
-          "package_name": "com.heykiki"
+          "package_name": "com.heykiki.app"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyPLACEHOLDER_REPLACE_ME_0000000000000"
+          "current_key": "AIzaSyDjjCIaW5119ERiVjDOy0k7FaB9vfq1ohQ"
         }
       ],
       "services": {

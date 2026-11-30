@@ -32,6 +32,12 @@ data class KikiMessage(
 /** What Kiki is doing right now; drives the mascot and its status line. */
 enum class Mood { IDLE, THINKING, READING, ACTING, DONE, ERROR }
 
+/**
+ * Which brain answers. LOCAL keeps everything on the phone (free, private, works
+ * in airplane mode, needs Gemini Nano). CLOUD uses Gemini with tool calling.
+ */
+enum class BrainMode { LOCAL, CLOUD }
+
 data class KikiStatus(val mood: Mood, val label: String)
 
 @Serializable
@@ -103,13 +109,27 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val _onDeviceReady = MutableStateFlow(false)
     val onDeviceReady: StateFlow<Boolean> = _onDeviceReady
 
+    private val _brainMode = MutableStateFlow(BrainMode.CLOUD)
+    val brainMode: StateFlow<BrainMode> = _brainMode
+
     private val cloudBrain = CloudBrain()
     private val prefs = app.getSharedPreferences("kiki", android.content.Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** Switch brain. Local is refused when this phone can't run Gemini Nano. */
+    fun setBrainMode(mode: BrainMode) {
+        if (mode == BrainMode.LOCAL && !_onDeviceReady.value) return
+        if (_brainMode.value == mode) return
+        _brainMode.value = mode
+        prefs.edit().putString("brain_mode", mode.name).apply()
+    }
+
     init {
         CloudBrain.appContext = app
         loadHistory()
+        _brainMode.value = runCatching {
+            BrainMode.valueOf(prefs.getString("brain_mode", BrainMode.CLOUD.name)!!)
+        }.getOrDefault(BrainMode.CLOUD)
         viewModelScope.launch {
             Telemetry.ensureSignedIn()
             withContext(Dispatchers.IO) {
@@ -118,6 +138,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val status = runCatching { NanoBrain.ensureModel() }
                     .getOrDefault(com.google.firebase.ai.ondevice.OnDeviceModelStatus.UNAVAILABLE)
                 _onDeviceReady.value = status == com.google.firebase.ai.ondevice.OnDeviceModelStatus.AVAILABLE
+                // Nano vanished since last launch: don't leave the app stuck on Local.
+                if (!_onDeviceReady.value && _brainMode.value == BrainMode.LOCAL) {
+                    _brainMode.value = BrainMode.CLOUD
+                }
                 runCatching { NanoBrain.warmUp() }
             }
         }
@@ -199,7 +223,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Run a task through the hybrid agent: Nano classifies, cloud plans + acts. */
+    /** Run a task through whichever brain the user picked in the toggle. */
     fun sendTask(task: String, fromRoutine: Boolean = false) {
         val text = task.trim()
         if (text.isEmpty()) return
@@ -207,7 +231,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         addMessage(if (fromRoutine) "Routine: $text" else text, fromUser = true)
 
         val screen = KikiAccessibilityService.instance
-        if (screen == null) {
+        val local = _brainMode.value == BrainMode.LOCAL
+        // Cloud mode drives other apps, so it needs screen access. Local mode can
+        // still answer questions without it.
+        if (!local && screen == null) {
             addMessage("Kiki can't operate apps yet: enable \"Kiki Phone Control\" in Accessibility settings.", false)
             return
         }
@@ -219,36 +246,104 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val runId = Telemetry.newRunId()
             var ok = true
             try {
-                // Step 1: on-device routing decision (free, offline).
-                val route = NanoBrain.routeTask(text)
-                steps += StepLogUi("route_task", route.tier, route.value.mode, 0)
-                Telemetry.logStep(runId, 0, "route_task", "ON_DEVICE", route.value.mode, 0)
-
-                if (route.value.mode == "SUMMARIZE_SCREEN") {
-                    setStatus(Mood.READING, "Reading your screen")
-                    peek(screen)
-                    val snap = screen.currentSnapshot()
-                    val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
-                    steps += StepLogUi("summarize_screen", result.tier, "ok", 0)
-                    addMessage(result.value, false, result.tier, steps)
-                } else {
-                    // Step 2: cloud agent loop with tool calls.
-                    setStatus(Mood.READING, "Reading your screen")
-                    peek(screen)
-                    val summary = cloudBrain.runTask(text, screen, onStep = { stepLog ->
-                        steps += StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0)
-                        val (mood, label) = labelFor(stepLog.action)
-                        setStatus(mood, label)
-                        peek(screen)
-                    })
-                    addMessage(summary, false, NanoBrain.Tier.CLOUD, steps)
-                }
+                if (local) runLocal(text, screen, steps, runId) else runHybrid(text, requireNotNull(screen), steps, runId)
             } catch (e: Exception) {
                 ok = false
-                addMessage("Task failed: ${e.message}", false, NanoBrain.Tier.CLOUD, steps)
+                addMessage(
+                    "Task failed: ${e.message}",
+                    fromUser = false,
+                    tier = if (local) NanoBrain.Tier.ON_DEVICE else NanoBrain.Tier.CLOUD,
+                    steps = steps,
+                )
             }
             _busy.value = false
             if (ok) finish(Mood.DONE, "Done") else finish(Mood.ERROR, "Hit a snag")
+        }
+    }
+
+    /** Local tier: nothing leaves the phone. Classify, summarize or answer. */
+    private suspend fun runLocal(
+        text: String,
+        screen: KikiAccessibilityService?,
+        steps: MutableList<StepLogUi>,
+        runId: String,
+    ) {
+        screen?.let { peek(it) }
+        val route = runCatching { NanoBrain.routeTask(text) }.getOrNull()
+        val mode = route?.value?.mode ?: "ASK_QUESTION"
+        steps += StepLogUi("route_task", NanoBrain.Tier.ON_DEVICE, mode, 0)
+        Telemetry.logStep(runId, 0, "route_task", "ON_DEVICE", mode, 0)
+
+        when (mode) {
+            "SUMMARIZE_SCREEN" -> {
+                if (screen == null) {
+                    addMessage(
+                        "Local mode reads the screen through \"Kiki Phone Control\". Enable it in Accessibility settings.",
+                        false,
+                        NanoBrain.Tier.ON_DEVICE,
+                        steps,
+                    )
+                    return
+                }
+                setStatus(Mood.READING, "Reading your screen")
+                val snap = screen.currentSnapshot()
+                val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
+                steps += StepLogUi("summarize_screen", result.tier, "on-device", 0)
+                addMessage(result.value, false, result.tier, steps)
+            }
+            "ACTION_TASK" -> {
+                // Nano reads and answers, but the tool-calling agent loop is cloud-side.
+                addMessage(
+                    "Local mode can't tap other apps yet — it only reads the screen and answers questions. Switch to Cloud for that.",
+                    false,
+                    NanoBrain.Tier.ON_DEVICE,
+                    steps,
+                )
+            }
+            else -> {
+                val result = NanoBrain.answerQuestion(text)
+                steps += StepLogUi("answer", result.tier, "on-device", 0)
+                addMessage(result.value, false, result.tier, steps)
+            }
+        }
+    }
+
+    /** Hybrid tier: Nano classifies on-device, cloud plans and acts. */
+    private suspend fun runHybrid(
+        text: String,
+        screen: KikiAccessibilityService,
+        steps: MutableList<StepLogUi>,
+        runId: String,
+    ) {
+        // Step 1: on-device routing decision (free, offline). Skipped on phones
+        // without Nano, so cloud-only devices don't fail before step 2.
+        val mode = if (_onDeviceReady.value) {
+            val route = NanoBrain.routeTask(text)
+            steps += StepLogUi("route_task", route.tier, route.value.mode, 0)
+            Telemetry.logStep(runId, 0, "route_task", "ON_DEVICE", route.value.mode, 0)
+            route.value.mode
+        } else {
+            "ACTION_TASK"
+        }
+
+        if (mode == "SUMMARIZE_SCREEN") {
+            setStatus(Mood.READING, "Reading your screen")
+            peek(screen)
+            val snap = screen.currentSnapshot()
+            val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
+            steps += StepLogUi("summarize_screen", result.tier, "ok", 0)
+            addMessage(result.value, false, result.tier, steps)
+        } else {
+            // Step 2: cloud agent loop with tool calls.
+            setStatus(Mood.READING, "Reading your screen")
+            peek(screen)
+            val summary = cloudBrain.runTask(text, screen, onStep = { stepLog ->
+                steps += StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0)
+                val (mood, label) = labelFor(stepLog.action)
+                setStatus(mood, label)
+                peek(screen)
+            })
+            addMessage(summary, false, NanoBrain.Tier.CLOUD, steps)
         }
     }
 

@@ -98,6 +98,7 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
     val messages by vm.messages.collectAsState()
     val busy by vm.busy.collectAsState()
     val onDeviceReady by vm.onDeviceReady.collectAsState()
+    val brainMode by vm.brainMode.collectAsState()
     val phoneConnected by KikiAccessibilityService.connected.collectAsState()
     val status by vm.status.collectAsState()
     val peekBitmap by vm.screenPeek.collectAsState()
@@ -168,6 +169,7 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                     Header(status, onDeviceReady, phoneConnected, vm, onOpenSheet = { showSheet = true })
                 }
 
+                BrainToggle(brainMode, onDeviceReady, vm::setBrainMode)
                 InputBar(input, { input = it }, vm, busy, phoneConnected)
             }
         }
@@ -598,6 +600,81 @@ private fun SetupRow(title: String, body: String, icon: ImageVector, tint: Color
             }
         }
     }
+}
+
+// ---------- Brain toggle: on-device Nano vs cloud Gemini ----------
+
+@Composable
+private fun BrainToggle(
+    mode: BrainMode,
+    onDeviceReady: Boolean,
+    onPick: (BrainMode) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Sp.gutter, vertical = 2.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .background(K.Surface, K.rFull)
+                .border(1.dp, P.Line, K.rFull)
+                .padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BrainSegment(
+                label = "Local",
+                selected = mode == BrainMode.LOCAL,
+                enabled = onDeviceReady,
+                tint = P.Lavender,
+                onClick = { onPick(BrainMode.LOCAL) },
+            )
+            BrainSegment(
+                label = "Cloud",
+                selected = mode == BrainMode.CLOUD,
+                enabled = true,
+                tint = P.Sage,
+                onClick = { onPick(BrainMode.CLOUD) },
+            )
+        }
+    }
+    if (!onDeviceReady) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                "Gemini Nano isn't available on this phone — Cloud only.",
+                color = K.TextLo,
+                fontFamily = Sans,
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BrainSegment(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Text(
+        label,
+        color = if (enabled) P.Ink else K.TextLo,
+        fontFamily = Sans,
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.sp,
+        modifier = Modifier
+            .background(if (selected) tint else Color.Transparent, K.rFull)
+            .tap(enabled = enabled && !selected, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+    )
 }
 
 // ---------- Input: one pill, like Muse ----------

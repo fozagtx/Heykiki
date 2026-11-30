@@ -81,6 +81,16 @@ object NanoBrain {
         )
     }
 
+    /** Answer a general question fully on-device: the private, offline tier. */
+    suspend fun answerQuestion(question: String): NanoResult<String> {
+        val prompt = "Answer this briefly and helpfully in plain text:\n\n${question.take(3000)}"
+        val response = nanoModel().generateContent(prompt)
+        return NanoResult(
+            response.text ?: "(no answer)",
+            tier(response),
+        )
+    }
+
     /** Pick which screen element matches the user's goal, as structured JSON. */
     @Serializable
     data class ElementPick(val ref: String, val why: String)

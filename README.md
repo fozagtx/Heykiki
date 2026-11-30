@@ -14,6 +14,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/fozagtx/Heykiki/releases/latest">
+    <img src="https://img.shields.io/github/v/release/fozagtx/Heykiki?style=flat-square&color=a8d5b4" alt="latest release" />
+  </a>
+  <a href="https://github.com/fozagtx/Heykiki/releases/latest"><b>Download the APK →</b></a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/banner.png" alt="heykiki onboarding: AI you own, Cloud or offline, Watch it work" width="100%" />
 </p>
 
@@ -47,6 +54,35 @@ One screen for everything: ask, watch Kiki work, open the app, check your setup.
 <p align="center">
   <img src="docs/screenshots/dashboard.png" width="100%" alt="Chat ready, Kiki working, task done, setup sheet" />
 </p>
+
+<br/>
+
+## On a real device
+
+Captures from the running debug build — Android 15, no mockups, no edited copy.
+
+<p align="center">
+  <img src="docs/screenshots/device-onboarding.png" width="19%" alt="Onboarding: AI you own" />
+  <img src="docs/screenshots/device-onboarding-accessibility.png" width="19%" alt="Onboarding: Give Kiki hands, opens Accessibility settings" />
+  <img src="docs/screenshots/device-home.png" width="19%" alt="Chat with the Local / Cloud toggle and Connected status" />
+  <img src="docs/screenshots/device-setup.png" width="19%" alt="Setup sheet: offline, phone control, cloud, routines" />
+  <img src="docs/screenshots/device-routines.png" width="19%" alt="Routines empty state" />
+</p>
+
+<br/>
+
+## Cloud or local
+
+A switch above the input picks which brain answers.
+
+| | Local | Cloud |
+|---|---|---|
+| Runs on | Your phone (Gemini Nano) | Google's Gemini |
+| Cost | Free | API usage |
+| Works offline | Yes | No |
+| Can operate apps | No — it reads and answers | Yes, with tool calling |
+
+If the phone can't run Nano, Local is greyed out and the app says so up front instead of failing halfway through a task.
 
 <br/>
 
@@ -96,13 +132,17 @@ A short tour where Kiki's pointer shows what it can do: search, read, type and p
 
 ## Get started
 
+**Use it:** [download the latest APK](https://github.com/fozagtx/Heykiki/releases/latest) and open it on your phone. The first-run tour walks you through turning on phone control.
+
+**Build it:**
+
 1. Create a Firebase project. Turn on **AI Logic** (Gemini Developer API) and **App Check**.
 2. Put your `google-services.json` in `app/`.
 3. Build and install:
    ```bash
    ./gradlew installDebug
    ```
-4. On the phone: **Settings → Accessibility → Kiki Phone Control → On**.
+4. On the phone: **Settings → Accessibility → Kiki Phone Control → On** — or let the onboarding button take you straight there.
 
 **Try it offline:** turn on airplane mode, open any app, come back and tap the 👁 button.
 
@@ -143,7 +183,7 @@ Gemini Nano sorts the request (on the phone, works offline)
 
 <br/>
 
-> **About the images:** these are design previews made from the app's real colours, fonts and copy. The conversations and app screens in them are examples. Device recordings are coming.
+> **About the images:** the composite images are design previews made from the app's real colours, fonts and copy — the conversations in them are examples. The [On a real device](#on-a-real-device) screenshots are unedited captures of the running build.
 
 ## License
 

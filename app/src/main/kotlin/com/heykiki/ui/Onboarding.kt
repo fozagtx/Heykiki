@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -158,10 +159,19 @@ private fun Onboarding(onFinish: () -> Unit) {
         Page("AI you own.", "Your own agent that works your apps for you.", Mood.IDLE, listOf(3, 2, 6, 8)),
         Page("Cloud or offline.\nYou pick.", "Big tasks use the cloud. Private ones stay on your phone.", Mood.READING, listOf(1, 7, 1, 5)),
         Page("Watch it work.", "Kiki searches, reads, types and taps. You see every step.", Mood.ACTING, listOf(3, 1, 2, 6)),
+        Page("Give Kiki hands.", "Android only grants phone control from system Settings. Open it, choose Kiki Phone Control, turn it on — then come back here.", Mood.ACTING, listOf(2, 6, 3)),
     )
     val pager = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
     val last = pager.currentPage == pages.size - 1
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val connected by com.heykiki.screen.KikiAccessibilityService.connected.collectAsState()
+    // Coming back from Settings re-creates nothing, so poll the service state while
+    // the last page is visible and light up as soon as it binds.
+    var justTurnedOn by remember { mutableStateOf(false) }
+    LaunchedEffect(connected, last) {
+        if (connected && last) justTurnedOn = true
+    }
 
     Column(
         Modifier
@@ -243,25 +253,58 @@ private fun Onboarding(onFinish: () -> Unit) {
             }
         }
 
-        // Full-width Next button
+        // Full-width CTA. On the last page it becomes the permission step.
+        val needsPermission = last && !connected
+        if (last) {
+            Text(
+                if (connected) "Phone control is on — Kiki can use your apps." else "Phone control is off — Kiki can only read your screen.",
+                color = if (connected) P.Forest else K.TextLo,
+                fontFamily = Sans,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
+            )
+        }
         Box(
             Modifier
-                .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 20.dp)
+                .padding(start = 24.dp, end = 24.dp, top = if (last) 6.dp else 20.dp, bottom = if (needsPermission) 4.dp else 20.dp)
                 .fillMaxWidth()
                 .height(58.dp)
                 .pressScale()
-                .background(P.Ink, RoundedCornerShape(18.dp))
+                .background(if (connected && last) P.Forest else P.Ink, RoundedCornerShape(18.dp))
                 .clickable {
-                    if (last) onFinish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                    when {
+                        !last -> scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                        connected -> onFinish()
+                        else -> com.heykiki.screen.KikiAccessibilityService.openSettings(ctx)
+                    }
                 },
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                if (last) "Get started" else "Next",
+                when {
+                    !last -> "Next"
+                    connected -> "Get started"
+                    else -> "Open Accessibility settings"
+                },
                 color = P.Paper,
                 fontFamily = Sans,
                 fontWeight = FontWeight.Bold,
                 fontSize = 17.sp,
+            )
+        }
+        if (needsPermission) {
+            Text(
+                "Skip for now",
+                color = K.TextLo,
+                fontFamily = Sans,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .clickable(onClick = onFinish)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
             )
         }
     }

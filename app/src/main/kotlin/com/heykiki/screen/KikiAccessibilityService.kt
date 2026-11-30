@@ -31,7 +31,12 @@ class KikiAccessibilityService : AccessibilityService() {
 
         /** Opens system Accessibility settings so the user can enable Kiki. */
         fun openSettings(context: android.content.Context) {
-            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            // Called with the application context, which isn't an Activity, so the
+            // task flag is required or this throws AndroidRuntimeException.
+            context.startActivity(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
         }
     }
 
