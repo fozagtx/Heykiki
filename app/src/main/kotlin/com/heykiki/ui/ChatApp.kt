@@ -41,8 +41,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.outlined.AirplanemodeActive
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -62,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -252,7 +258,7 @@ private fun Header(
             ) {
                 Text("Kiki", color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
-                    if (status.mood == Mood.IDLE) (if (onDeviceReady) "Ready · cloud + offline" else "Ready") else status.label,
+                    if (status.mood == Mood.IDLE) "Ready" else status.label,
                     color = P.InkSoft,
                     fontFamily = Sans,
                     fontWeight = FontWeight.Medium,
@@ -261,20 +267,31 @@ private fun Header(
             }
         }
 
-        Text(
-            if (phoneConnected) "Connected" else "Connect",
-            color = P.Ink,
-            fontFamily = Sans,
-            fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
-            modifier = Modifier
+        Row(
+            Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = 14.dp)
                 .height(48.dp)
                 .background(if (phoneConnected) P.Sage else P.Peach, K.rFull)
                 .tap { vm.enableA11y() }
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-        )
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (phoneConnected) Icons.Outlined.CheckCircle else Icons.Outlined.Link,
+                contentDescription = null,
+                tint = P.Ink,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (phoneConnected) "Connected" else "Connect",
+                color = P.Ink,
+                fontFamily = Sans,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+            )
+        }
     }
 }
 
@@ -524,16 +541,18 @@ fun SetupSheet(
             Spacer(Modifier.height(18.dp))
 
             SetupRow(
-                "Offline (Gemini Nano)",
-                if (onDeviceReady) "Ready. Some steps run free and private on this phone." else "Not available on this phone. Kiki uses the cloud.",
+                "Offline",
+                if (onDeviceReady) "Works without internet on this phone." else "Not supported on this phone.",
+                Icons.Outlined.AirplanemodeActive,
                 if (onDeviceReady) P.Lavender else P.Line,
             )
             SetupRow(
                 "Phone control",
-                if (phoneConnected) "On. Kiki can see and use your apps." else "Off. Tap \"Connect\", then turn on Kiki Phone Control.",
+                if (phoneConnected) "On. Kiki can use your apps." else "Off. Tap Connect to turn it on.",
+                Icons.Outlined.TouchApp,
                 if (phoneConnected) P.Sage else P.Peach,
             )
-            SetupRow("Cloud (Gemini Flash)", "Plans bigger, multi-step tasks.", P.Sage)
+            SetupRow("Cloud", "Handles bigger tasks.", Icons.Outlined.Cloud, P.Sage)
 
             Spacer(Modifier.height(20.dp))
             Text(
@@ -550,11 +569,16 @@ fun SetupSheet(
 }
 
 @Composable
-private fun SetupRow(title: String, body: String, dotColor: Color) {
+private fun SetupRow(title: String, body: String, icon: ImageVector, tint: Color) {
     Column {
         Box(Modifier.fillMaxWidth().height(1.dp).background(P.Line))
         Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 4.dp).size(12.dp).background(dotColor, CircleShape))
+            Box(
+                Modifier.size(36.dp).background(tint, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = P.Ink, modifier = Modifier.size(20.dp))
+            }
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(title, color = P.Ink, fontFamily = Sans, fontSize = 16.sp, fontWeight = FontWeight.Bold)

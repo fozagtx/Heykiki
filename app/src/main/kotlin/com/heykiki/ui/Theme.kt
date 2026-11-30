@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -139,14 +145,25 @@ fun tierColor(tier: NanoBrain.Tier): Color =
 @Composable
 fun TierBadge(tier: NanoBrain.Tier, modifier: Modifier = Modifier) {
     val isNano = tier == NanoBrain.Tier.ON_DEVICE
-    androidx.compose.material3.Text(
-        if (isNano) "On your phone · free · private" else "Cloud",
-        color = P.Ink,
-        fontFamily = Sans,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = modifier
+    Row(
+        modifier
             .background(tierColor(tier), K.rFull)
             .padding(horizontal = 10.dp, vertical = 4.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (isNano) Icons.Outlined.PhoneAndroid else Icons.Outlined.Cloud,
+            contentDescription = null,
+            tint = P.Ink,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        androidx.compose.material3.Text(
+            if (isNano) "On your phone" else "Cloud",
+            color = P.Ink,
+            fontFamily = Sans,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
 }
