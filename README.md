@@ -24,17 +24,23 @@
   <img src="docs/screenshots/banner.png" alt="heykiki onboarding: AI you own, Cloud or offline, Watch it work" width="100%" />
 </p>
 
-## Try it now
+## Test it now
 
 **[Download the APK (v0.1.2)](https://github.com/fozagtx/Heykiki/releases/download/v0.1.2/heykiki-v0.1.2.apk)** · Android 8.0+ · signed test build, not a store release
 
-1. Open the APK on your phone and install it. Allow installs from this source, and tap **Install anyway** if Play Protect warns.
-2. Walk the tour. The last page opens Accessibility settings for you.
-3. If Android says **"Restricted setting"**, tap **Open App info**, then **⋮ → Allow restricted settings**, then come back.
-4. Turn on **Kiki Phone Control**. The page turns green when it binds.
-5. Type a task. *"Open the Clock app"* is a good first one.
+**No credentials needed.** Sign-in is anonymous and automatic, so there is nothing to log into.
 
-If cloud tasks report the Gemini Developer API as disabled, the Firebase project needs AI Logic enabled. Local mode needs Gemini Nano on the device.
+1. Open the APK on an Android phone. Allow installs from this source, and tap **Install anyway** if Play Protect warns.
+2. Walk the four-screen tour. The last page opens Accessibility settings for you.
+3. If Android shows **"Restricted setting"** (it does this to apps installed outside the Play Store), tap **Open App info → ⋮ → Allow restricted settings**, then come back.
+4. Turn on **Kiki Phone Control**. The page turns green once the service binds.
+5. Type a task. **"Open the Clock app"** is the quickest way to see the agent loop run.
+
+**Check the hybrid split:** leave the toggle on **Cloud** for the Gemini tool-calling loop, then switch to **Local** to run entirely on-device. Local needs Gemini Nano (recent Pixel); on other phones it is greyed out with an explanation, by design.
+
+**Best tested on a physical phone.** Emulators cannot run Gemini Nano, and Play Integrity will not attest on an emulator with an outdated Play Store.
+
+*Cloud tasks need the Gemini Developer API enabled on the Firebase project. Without it the app reports that in the chat instead of failing silently.*
 
 <br/>
 
