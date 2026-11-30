@@ -2,80 +2,99 @@
 
 <p align="center">
   <b>AI you own.</b><br/>
-  An Android agent that works your apps for you, in the cloud when you need power<br/>
-  and fully on your phone when you need privacy.
+  An Android agent that works your apps for you.<br/>
+  Cloud when you need power. On your phone when you need privacy.
 </p>
 
 <p align="center">
-  <a href="#get-started">Get started</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#built-with">Built with</a>
+  <a href="#get-started"><b>Get started</b></a> ·
+  <a href="#how-it-works">How it works</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/banner.png" alt="heykiki onboarding: AI you own, Cloud or offline, Does it for you" width="100%" />
+  <img src="docs/screenshots/banner.png" alt="heykiki onboarding: AI you own, Cloud or offline, Watch it work" width="100%" />
 </p>
 
----
+<br/>
 
-## Why heykiki
+## What Kiki does
 
-Most AI assistants are someone else's chatbot, running on someone else's servers. Kiki is yours. It lives on your phone, reads your screen and taps, types and scrolls in your apps for you.
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>🖱️ Works your apps</h3>
+      Say <i>"Tell Sam I'm running late."</i> Kiki opens Messages, types and sends, one step at a time.
+    </td>
+    <td width="33%" valign="top">
+      <h3>👀 Shows everything</h3>
+      A live card shows the app Kiki is in and what it sees. Tap <b>Open</b> to jump there.
+    </td>
+    <td width="33%" valign="top">
+      <h3>✈️ Works offline</h3>
+      In airplane mode Kiki still reads and sums up your screen with Gemini Nano. Free and private.
+    </td>
+  </tr>
+</table>
 
-You choose where the thinking happens:
+<br/>
+
+## The dashboard
+
+One screen for everything: ask, watch Kiki work, open the app, check your setup.
+
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" width="100%" alt="Chat ready, Kiki working, task done, setup sheet" />
+</p>
+
+<br/>
+
+## Meet Kiki
+
+Kiki's face tells you what it's doing, so you're never left guessing.
+
+<p align="center">
+  <img src="docs/screenshots/mascot-moods.png" width="80%" alt="Kiki's moods: ready, reading, done, thinking, tapping, hit a snag" />
+</p>
+
+<br/>
+
+## First run
+
+A short tour where Kiki's pointer shows what it can do: search, read, type and post.
+
+<p align="center">
+  <img src="docs/screenshots/walkthrough.gif" width="260" alt="Onboarding: Kiki's pointer moves across a collage of apps" />
+</p>
+
+<br/>
+
+## Cloud or phone. You pick.
 
 |  | **Cloud** | **On your phone** |
 |---|---|---|
 | Model | Gemini Flash | Gemini Nano |
-| Good for | Multi-step tasks, planning, world knowledge | Reading and summarizing your screen, quick decisions |
-| Needs internet | Yes | No, works in airplane mode |
+| Best for | Multi-step tasks in your apps | Reading and summing up your screen |
+| Internet | Needed | Not needed |
 | Cost | API usage | Free |
-| Privacy | Sent to Google's Gemini API | Never leaves the phone |
+| Privacy | Sent to Google's Gemini API | Stays on the phone |
 
-Every reply is labelled so you always know which one ran.
+<br/>
 
-## What it does
+## Get started
 
-**Reads your screen.** Ask "what's on my screen?" and Kiki summarizes it. With Gemini Nano this works with no internet at all.
+1. Create a Firebase project. Turn on **AI Logic** (Gemini Developer API) and **App Check**.
+2. Put your `google-services.json` in `app/`.
+3. Build and install:
+   ```bash
+   ./gradlew installDebug
+   ```
+4. On the phone: **Settings → Accessibility → Kiki Phone Control → On**.
 
-**Works your apps.** "Reply to Sam that I'm running late." Kiki finds the app, taps, types and sends, one visible step at a time.
+**Try it offline:** turn on airplane mode, open any app, come back and tap the 👁 button.
 
-**Shows its work.** Each step shows whether it ran on your phone or in the cloud, and every step is logged.
+**Needs:** Android 8.0+. Offline mode needs a phone with Gemini Nano (recent Pixels). Screen previews need Android 11+.
 
-## Meet Kiki
-
-Kiki is the little buddy at the top of the chat. Its face shows what the agent is doing right now, and the status under it says it in words.
-
-<p align="center">
-  <img src="docs/screenshots/mascot-moods.png" width="80%" alt="Kiki's moods: ready, reading your screen, done, thinking, tapping, hit a snag" />
-</p>
-
-While Kiki works in another app, a card appears right in the chat: the app's name and icon, what Kiki is doing, a live preview of that screen, and an **Open** button to jump straight there. The preview stays on your phone (Android 11 and newer).
-
-<p align="center">
-  <img src="docs/screenshots/chat-working.png" width="280" alt="Chat while Kiki is typing in Messages, with Kiki's view showing the screen" />
-</p>
-
-## A look inside
-
-<p align="center">
-  <img src="docs/screenshots/walkthrough.gif" width="280" alt="Onboarding: Kiki's pointer moves across a collage of apps, searching, reading, typing and posting" />
-</p>
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/screenshots/splash.png" width="200" /><br/><sub>Splash</sub></td>
-    <td align="center"><img src="docs/screenshots/page1.png" width="200" /><br/><sub>AI you own</sub></td>
-    <td align="center"><img src="docs/screenshots/page2.png" width="200" /><br/><sub>Cloud or offline</sub></td>
-    <td align="center"><img src="docs/screenshots/page3.png" width="200" /><br/><sub>Watch it work</sub></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/chat-empty.png" width="200" /><br/><sub>Chat, ready for a task</sub></td>
-    <td align="center" colspan="2"><img src="docs/screenshots/chat-done.png" width="200" /><br/><sub>Each reply shows where it ran</sub></td>
-  </tr>
-</table>
-
-> These images are design previews of the onboarding and chat screens rendered from the same colours, fonts and copy as the app. Device screenshots and a screen recording are coming.
+<br/>
 
 ## How it works
 
@@ -84,43 +103,33 @@ you ask Kiki something
    │
    ▼
 Gemini Nano sorts the request (on the phone, works offline)
-   ├─ "summarize my screen"  → Nano reads the screen text → answer. No network.
+   ├─ "sum up my screen"       → Nano reads the screen → answer. No network.
    └─ "do something in an app" → cloud loop:
-         read screen as a numbered list of elements (@e1 Button "Send")
+         read the screen as a list of elements (@e1 Button "Send")
            ↓ Gemini Flash picks the next step
-         tap @e5 · type @e2 "…" · scroll · back · open app
+         tap · type · scroll · back · open app
            ↓ done through Android Accessibility
-         repeat until the task is finished
+         repeat until finished
 ```
 
-Kiki reads the screen as text, not screenshots. Taps use real accessibility clicks first and fall back to gestures; typing uses `ACTION_SET_TEXT`.
+<details>
+<summary><b>Under the hood</b></summary>
 
-## Built with
+<br/>
 
-- **Kotlin** and **Jetpack Compose**
-- **Firebase AI Logic** (`firebase-ai` 18.2.0) for cloud Gemini with function calling
-- **Firebase AI Logic On-Device** (`firebase-ai-ondevice` 16.0.0-beta08) for Gemini Nano
-- **Firebase App Check**, **Auth** (anonymous), **Firestore** (step log) and **Remote Config**
-- **Android AccessibilityService** to read the screen and act on other apps
-- Type: **Gloock** and **Manrope** (SIL Open Font License)
+- **Kotlin** + **Jetpack Compose**
+- **Firebase AI Logic** (`firebase-ai` 18.2.0): cloud Gemini with function calling
+- **Firebase AI Logic On-Device** (`firebase-ai-ondevice` 16.0.0-beta08): Gemini Nano
+- **Firebase App Check**, **Auth** (anonymous), **Firestore** (step log), **Remote Config**
+- **AccessibilityService**: reads the screen as text and acts on other apps. Taps use real clicks first, then gestures. Typing uses `ACTION_SET_TEXT`.
+- **Screen previews**: `takeScreenshot` (Android 11+), scaled down and kept in memory only. The agent itself reads text, not images.
+- **Type**: Gloock + Manrope (SIL Open Font License)
 
-## Get started
+</details>
 
-1. Create a Firebase project. Turn on AI Logic (Gemini Developer API) and App Check.
-2. Put your `google-services.json` in `app/`.
-3. Build and install:
-   ```bash
-   ./gradlew installDebug
-   ```
-4. On the phone, turn on **Kiki Phone Control** in Settings → Accessibility.
-5. On a supported Pixel, Kiki downloads Gemini Nano on first launch and shows *"Gemini Nano ready: works offline"*.
+<br/>
 
-**Try it offline:** turn on airplane mode, open any app, and tap **Summarize screen**.
-
-## Requirements
-
-- Android 8.0 (API 26) or newer
-- Offline mode needs a phone that supports Gemini Nano (recent Pixels)
+> **About the images:** these are design previews made from the app's real colours, fonts and copy. The conversations and app screens in them are examples. Device recordings are coming.
 
 ## License
 
