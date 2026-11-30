@@ -73,6 +73,34 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.1-flash-lite") {
         onDeviceConfig = OnDeviceConfig(mode = InferenceMode.PREFER_ON_DEVICE),
     )
 
+    /** Tools-free model: for plain answers, no screen access, no actions. */
+    private fun plainModel() = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+        modelName = cloudModelName,
+    )
+
+    /**
+     * Ask the cloud model whether this is a question to answer or a task to perform.
+     * Only used when there is no Nano to classify locally, so questions never enter
+     * the tap-and-type loop.
+     */
+    suspend fun classify(task: String): String {
+        val response = plainModel().generateContent(
+            "Reply with exactly one word. QUESTION if this is something to answer in words " +
+                "with no phone interaction. TASK if it needs apps opened, buttons tapped or " +
+                "text typed.\n\n$task",
+        )
+        val word = response.text?.trim()?.uppercase().orEmpty()
+        return if (word.startsWith("QUESTION")) "ASK_QUESTION" else "ACTION_TASK"
+    }
+
+    /** Answer a question in the cloud, without touching the screen. */
+    suspend fun answerQuestion(question: String): String {
+        val response = plainModel().generateContent(
+            "Answer this briefly and helpfully in plain text:\n\n${question.take(3000)}",
+        )
+        return response.text?.trim() ?: "(no answer)"
+    }
+
     suspend fun runTask(
         task: String,
         screen: KikiAccessibilityService,

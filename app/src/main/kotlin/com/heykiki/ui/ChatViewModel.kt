@@ -48,11 +48,26 @@ private data class StoredMessage(val text: String, val user: Boolean, val tier: 
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
+    /** Shown only when a step actually needs to touch other apps. */
+    private val NO_SCREEN_MESSAGE =
+        "Phone control is off, so Kiki can't tap your apps. Turn on \"Kiki Phone Control\" in Accessibility settings.\n\n" +
+            "Blocked by \"Restricted setting\"? Android does that to apps installed outside the Play Store. " +
+            "Open App info → ⋮ → Allow restricted settings, then try again."
+
     private val _messages = MutableStateFlow<List<KikiMessage>>(emptyList())
     val messages: StateFlow<List<KikiMessage>> = _messages
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
+
+    /** Steps of the run in progress, so the UI can show them live (not just at the end). */
+    private val _liveSteps = MutableStateFlow<List<StepLogUi>>(emptyList())
+    val liveSteps: StateFlow<List<StepLogUi>> = _liveSteps
+
+    private fun noteStep(steps: MutableList<StepLogUi>, step: StepLogUi) {
+        steps += step
+        _liveSteps.value = steps.toList()
+    }
 
     private val _status = MutableStateFlow(KikiStatus(Mood.IDLE, "Ready"))
     val status: StateFlow<KikiStatus> = _status
@@ -232,26 +247,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
         val screen = KikiAccessibilityService.instance
         val local = _brainMode.value == BrainMode.LOCAL
-        // Cloud mode drives other apps, so it needs screen access. Local mode can
-        // still answer questions without it.
-        if (!local && screen == null) {
-            addMessage(
-                "Phone control is off, so Kiki can't tap your apps. Turn on \"Kiki Phone Control\" in Accessibility settings.\n\n" +
-                    "Blocked by \"Restricted setting\"? Android does that to apps installed outside the Play Store. " +
-                    "Open App info → ⋮ → Allow restricted settings, then try again.",
-                false,
-            )
-            return
-        }
+        // No early bail: questions can be answered without phone control. Only the
+        // branches that touch other apps need the accessibility service.
 
         _busy.value = true
+        _liveSteps.value = emptyList()
         setStatus(Mood.THINKING, "Thinking")
         viewModelScope.launch(Dispatchers.IO) {
             val steps = mutableListOf<StepLogUi>()
             val runId = Telemetry.newRunId()
             var ok = true
             try {
-                if (local) runLocal(text, screen, steps, runId) else runHybrid(text, requireNotNull(screen), steps, runId)
+                if (local) runLocal(text, screen, steps, runId) else runHybrid(text, screen, steps, runId)
             } catch (e: Exception) {
                 ok = false
                 addMessage(
@@ -276,7 +283,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         screen?.let { peek(it) }
         val route = runCatching { NanoBrain.routeTask(text) }.getOrNull()
         val mode = route?.value?.mode ?: "ASK_QUESTION"
-        steps += StepLogUi("route_task", NanoBrain.Tier.ON_DEVICE, mode, 0)
+        noteStep(steps, StepLogUi("route_task", NanoBrain.Tier.ON_DEVICE, mode, 0))
         Telemetry.logStep(runId, 0, "route_task", "ON_DEVICE", mode, 0)
 
         when (mode) {
@@ -293,7 +300,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 setStatus(Mood.READING, "Reading your screen")
                 val snap = screen.currentSnapshot()
                 val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
-                steps += StepLogUi("summarize_screen", result.tier, "on-device", 0)
+                noteStep(steps, StepLogUi("summarize_screen", result.tier, "on-device", 0))
                 addMessage(result.value, false, result.tier, steps)
             }
             "ACTION_TASK" -> {
@@ -307,7 +314,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
             else -> {
                 val result = NanoBrain.answerQuestion(text)
-                steps += StepLogUi("answer", result.tier, "on-device", 0)
+                noteStep(steps, StepLogUi("answer", result.tier, "on-device", 0))
                 addMessage(result.value, false, result.tier, steps)
             }
         }
@@ -316,37 +323,52 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Hybrid tier: Nano classifies on-device, cloud plans and acts. */
     private suspend fun runHybrid(
         text: String,
-        screen: KikiAccessibilityService,
+        screen: KikiAccessibilityService?,
         steps: MutableList<StepLogUi>,
         runId: String,
     ) {
-        // Step 1: on-device routing decision (free, offline). Skipped on phones
-        // without Nano, so cloud-only devices don't fail before step 2.
+        // Step 1: routing. Nano decides on-device when it exists; without Nano we ask
+        // the cloud, so a plain question never falls into the tap-and-type loop.
         val mode = if (_onDeviceReady.value) {
             val route = NanoBrain.routeTask(text)
-            steps += StepLogUi("route_task", route.tier, route.value.mode, 0)
+            noteStep(steps, StepLogUi("route_task", route.tier, route.value.mode, 0))
             Telemetry.logStep(runId, 0, "route_task", "ON_DEVICE", route.value.mode, 0)
             route.value.mode
         } else {
-            "ACTION_TASK"
+            val routed = cloudBrain.classify(text)
+            noteStep(steps, StepLogUi("route_task", NanoBrain.Tier.CLOUD, routed, 0))
+            Telemetry.logStep(runId, 0, "route_task", "CLOUD", routed, 0)
+            routed
         }
 
         if (mode == "SUMMARIZE_SCREEN") {
+            val sc = screen ?: run { addMessage(NO_SCREEN_MESSAGE, false); return }
             setStatus(Mood.READING, "Reading your screen")
-            peek(screen)
-            val snap = screen.currentSnapshot()
+            peek(sc)
+            val snap = sc.currentSnapshot()
             val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
-            steps += StepLogUi("summarize_screen", result.tier, "ok", 0)
+            noteStep(steps, StepLogUi("summarize_screen", result.tier, "ok", 0))
             addMessage(result.value, false, result.tier, steps)
+        } else if (mode == "ASK_QUESTION" || mode == "UNKNOWN") {
+            // Answer in words. No screen action, no tools.
+            setStatus(Mood.THINKING, "Thinking")
+            val answer = if (_onDeviceReady.value) {
+                NanoBrain.answerQuestion(text).value
+            } else {
+                cloudBrain.answerQuestion(text)
+            }
+            noteStep(steps, StepLogUi("answer", NanoBrain.Tier.CLOUD, "ok", 0))
+            addMessage(answer, false, NanoBrain.Tier.CLOUD, steps)
         } else {
             // Step 2: cloud agent loop with tool calls.
+            val sc = screen ?: run { addMessage(NO_SCREEN_MESSAGE, false); return }
             setStatus(Mood.READING, "Reading your screen")
-            peek(screen)
-            val summary = cloudBrain.runTask(text, screen, onStep = { stepLog ->
-                steps += StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0)
+            peek(sc)
+            val summary = cloudBrain.runTask(text, sc, onStep = { stepLog ->
+                noteStep(steps, StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0))
                 val (mood, label) = labelFor(stepLog.action)
                 setStatus(mood, label)
-                peek(screen)
+                peek(sc)
             })
             addMessage(summary, false, NanoBrain.Tier.CLOUD, steps)
         }

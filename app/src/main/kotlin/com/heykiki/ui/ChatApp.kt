@@ -99,6 +99,7 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
     val busy by vm.busy.collectAsState()
     val onDeviceReady by vm.onDeviceReady.collectAsState()
     val brainMode by vm.brainMode.collectAsState()
+    val liveSteps by vm.liveSteps.collectAsState()
     val phoneConnected by KikiAccessibilityService.connected.collectAsState()
     val status by vm.status.collectAsState()
     val peekBitmap by vm.screenPeek.collectAsState()
@@ -159,7 +160,10 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                                     val app = activeApp
                                     if (app != null) {
                                         TaskCard(app, peekBitmap, status.label, live = true, onOpen = { vm.openApp(app) })
-                                    } else {
+                                    }
+                                    if (liveSteps.isNotEmpty()) {
+                                        LiveSteps(liveSteps, status.label)
+                                    } else if (app == null) {
                                         WorkingIndicator(status.label)
                                     }
                                 }
@@ -496,6 +500,55 @@ private fun LiveDot() {
 }
 
 // ---------- Working indicator ----------
+
+/** The run's steps as they happen, so you can watch Kiki work instead of guessing. */
+@Composable
+private fun LiveSteps(steps: List<StepLogUi>, label: String) {
+    Column(
+        Modifier
+            .fillMaxWidth(0.9f)
+            .background(K.Surface, RoundedCornerShape(Sp.radius))
+            .border(1.dp, P.HairlineInk, RoundedCornerShape(Sp.radius))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LiveDot()
+            Spacer(Modifier.width(8.dp))
+            Text(label, color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Spacer(Modifier.weight(1f))
+            Text("${steps.size} ${if (steps.size == 1) "step" else "steps"}", color = K.TextLo, fontFamily = Sans, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        steps.takeLast(6).forEach { s ->
+            Row(
+                Modifier.padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .background(if (s.tier == NanoBrain.Tier.ON_DEVICE) P.Lavender else P.Sage, CircleShape),
+                )
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    s.action.replace('_', ' '),
+                    color = P.Ink,
+                    fontFamily = Sans,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (s.detail.isBlank()) s.tier.name.lowercase().replace('_', ' ') else s.detail.take(24),
+                    color = K.TextLo,
+                    fontFamily = Sans,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+    }
+}
+
 
 @Composable
 private fun WorkingIndicator(label: String) {
