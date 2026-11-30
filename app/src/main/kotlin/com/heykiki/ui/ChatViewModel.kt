@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -221,7 +222,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 peek(screen)
                 val snap = screen.currentSnapshot()
-                val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
+                val result = withTimeout(30_000) { NanoBrain.summarizeScreen(snap?.rawText ?: "") }
                 Telemetry.logStep(runId, 0, "summarize_screen", "ON_DEVICE", "ok", System.currentTimeMillis() - t0)
                 addMessage(
                     result.value,
@@ -253,12 +254,41 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _busy.value = true
         _liveSteps.value = emptyList()
         setStatus(Mood.THINKING, "Thinking")
+
+        // The Firebase SDK can block inside its own token fetch and ignore coroutine
+        // cancellation, so the timeout inside the call isn't enough. This watchdog
+        // frees the UI no matter what the SDK does.
+        val watchdog = viewModelScope.launch {
+            kotlinx.coroutines.delay(75_000)
+            if (_busy.value) {
+                _busy.value = false
+                _liveSteps.value = emptyList()
+                addMessage(
+                    "Kiki gave up waiting: no answer after 75 seconds. Nothing was changed. " +
+                        "Check your connection, or switch to Local.",
+                    fromUser = false,
+                    tier = if (local) NanoBrain.Tier.ON_DEVICE else NanoBrain.Tier.CLOUD,
+                )
+                setStatus(Mood.ERROR, "Timed out")
+                kotlinx.coroutines.delay(2500)
+                if (!_busy.value) setStatus(Mood.IDLE, "Ready")
+            }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val steps = mutableListOf<StepLogUi>()
             val runId = Telemetry.newRunId()
             var ok = true
             try {
                 if (local) runLocal(text, screen, steps, runId) else runHybrid(text, screen, steps, runId)
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                ok = false
+                addMessage(
+                    "Kiki gave up waiting: the model didn't answer in time. Nothing was changed. " +
+                        "Check your connection and try again, or switch to Local.",
+                    fromUser = false,
+                    tier = if (local) NanoBrain.Tier.ON_DEVICE else NanoBrain.Tier.CLOUD,
+                    steps = steps,
+                )
             } catch (e: Exception) {
                 ok = false
                 addMessage(
@@ -267,8 +297,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     tier = if (local) NanoBrain.Tier.ON_DEVICE else NanoBrain.Tier.CLOUD,
                     steps = steps,
                 )
+            } finally {
+                // Never leave the UI stuck on "Thinking", whatever happened above.
+                _busy.value = false
+                watchdog.cancel()
             }
-            _busy.value = false
             if (ok) finish(Mood.DONE, "Done") else finish(Mood.ERROR, "Hit a snag")
         }
     }
@@ -299,7 +332,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 setStatus(Mood.READING, "Reading your screen")
                 val snap = screen.currentSnapshot()
-                val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
+                val result = withTimeout(30_000) { NanoBrain.summarizeScreen(snap?.rawText ?: "") }
                 noteStep(steps, StepLogUi("summarize_screen", result.tier, "on-device", 0))
                 addMessage(result.value, false, result.tier, steps)
             }
@@ -335,7 +368,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             Telemetry.logStep(runId, 0, "route_task", "ON_DEVICE", route.value.mode, 0)
             route.value.mode
         } else {
-            val routed = cloudBrain.classify(text)
+            val routed = withTimeout(20_000) { cloudBrain.classify(text) }
             noteStep(steps, StepLogUi("route_task", NanoBrain.Tier.CLOUD, routed, 0))
             Telemetry.logStep(runId, 0, "route_task", "CLOUD", routed, 0)
             routed
@@ -346,16 +379,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             setStatus(Mood.READING, "Reading your screen")
             peek(sc)
             val snap = sc.currentSnapshot()
-            val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
+            val result = withTimeout(30_000) { NanoBrain.summarizeScreen(snap?.rawText ?: "") }
             noteStep(steps, StepLogUi("summarize_screen", result.tier, "ok", 0))
             addMessage(result.value, false, result.tier, steps)
         } else if (mode == "ASK_QUESTION" || mode == "UNKNOWN") {
             // Answer in words. No screen action, no tools.
             setStatus(Mood.THINKING, "Thinking")
-            val answer = if (_onDeviceReady.value) {
-                NanoBrain.answerQuestion(text).value
-            } else {
-                cloudBrain.answerQuestion(text)
+            val answer = withTimeout(45_000) {
+                if (_onDeviceReady.value) NanoBrain.answerQuestion(text).value else cloudBrain.answerQuestion(text)
             }
             noteStep(steps, StepLogUi("answer", NanoBrain.Tier.CLOUD, "ok", 0))
             addMessage(answer, false, NanoBrain.Tier.CLOUD, steps)
@@ -364,12 +395,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val sc = screen ?: run { addMessage(NO_SCREEN_MESSAGE, false); return }
             setStatus(Mood.READING, "Reading your screen")
             peek(sc)
-            val summary = cloudBrain.runTask(text, sc, onStep = { stepLog ->
-                noteStep(steps, StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0))
-                val (mood, label) = labelFor(stepLog.action)
-                setStatus(mood, label)
-                peek(sc)
-            })
+            val summary = withTimeout(120_000) {
+                cloudBrain.runTask(text, sc, onStep = { stepLog ->
+                    noteStep(steps, StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0))
+                    val (mood, label) = labelFor(stepLog.action)
+                    setStatus(mood, label)
+                    peek(sc)
+                })
+            }
             addMessage(summary, false, NanoBrain.Tier.CLOUD, steps)
         }
     }
