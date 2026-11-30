@@ -16,29 +16,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * Kiki, the mascot: a round lavender buddy with the heykiki pointer as an antenna.
- * Its face and motion follow what the agent is doing:
- *  IDLE     gentle bob, blinks now and then
- *  THINKING eyes look up, three dots float above
- *  READING  eyes scan left to right
- *  ACTING   antenna pointer taps down, a ripple spreads
- *  DONE     happy closed eyes, a little bounce
- *  ERROR    flat eyes, small frown
+ * Kiki, the mascot: one soft lavender mouse-pointer silhouette with two tall pill eyes.
+ * No mouth, no outline; mood shows only through the eyes and body motion.
+ *  IDLE     slow float, blinks every ~3.5s
+ *  THINKING eyes look up-right and narrow, slow tilt
+ *  READING  eyes glance left and right
+ *  ACTING   quick hop and tilt, focused (shorter) eyes
+ *  DONE     happy ^ ^ eyes, a little bounce
+ *  ERROR    flat bar eyes, slight droop, still
+ *
+ * Geometry is in a 0..100 box and matches scratchpad kiki-shape.json / docs/screenshots/mascot-moods.png.
  */
 @Composable
 fun KikiAvatar(mood: Mood, size: Dp = 64.dp, background: Color = P.Ink) {
@@ -48,39 +52,38 @@ fun KikiAvatar(mood: Mood, size: Dp = 64.dp, background: Color = P.Ink) {
             .background(background, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Mascot(mood, size)
+        Mascot(mood, size * 0.8f)
     }
 }
 
 @Composable
 fun Mascot(mood: Mood, size: Dp) {
     val t = rememberInfiniteTransition(label = "kiki")
-    // 0..1 looping clock for bobbing / scanning / tapping
     val loop by t.animateFloat(
         0f, 1f,
         infiniteRepeatable(
             tween(
                 when (mood) {
-                    Mood.ACTING -> 700
-                    Mood.READING -> 1600
+                    Mood.ACTING -> 650
                     Mood.DONE -> 900
-                    else -> 2400
+                    Mood.READING -> 1800
+                    Mood.THINKING -> 3200
+                    else -> 2800
                 },
                 easing = LinearEasing,
             ),
         ),
         label = "loop",
     )
-    // Blink: eyes open most of the time, a quick close every ~3.5s
     val blink by t.animateFloat(
         1f, 1f,
         infiniteRepeatable(
             keyframes {
                 durationMillis = 3500
                 1f at 0
-                1f at 3200
-                0.1f at 3300
-                1f at 3420
+                1f at 3250
+                0.1f at 3330
+                1f at 3440
             },
             repeatMode = RepeatMode.Restart,
         ),
@@ -91,110 +94,102 @@ fun Mascot(mood: Mood, size: Dp) {
         val u = this.size.minDimension / 100f
         val wave = sin(loop * 2 * PI).toFloat()
 
-        val bob = when (mood) {
-            Mood.IDLE, Mood.THINKING, Mood.READING -> wave * 2f * u
-            Mood.DONE -> -kotlin.math.abs(wave) * 5f * u
-            Mood.ACTING -> 0f
-            Mood.ERROR -> 0f
+        // Body offset (units) and tilt (degrees) per mood
+        val lift = when (mood) {
+            Mood.IDLE -> wave * 2f
+            Mood.THINKING -> wave * 1f
+            Mood.READING -> 0f
+            Mood.ACTING -> -abs(wave) * 3f
+            Mood.DONE -> -abs(wave) * 4.5f
+            Mood.ERROR -> 2f
+        }
+        val tilt = when (mood) {
+            Mood.THINKING -> -4f + wave * 2.5f
+            Mood.ACTING -> wave * 5f
+            Mood.ERROR -> 4f
+            else -> 0f
         }
 
-        translate(top = bob) {
-            // Antenna stem + pointer tip (taps down when acting)
-            val tap = if (mood == Mood.ACTING) kotlin.math.max(0f, wave) * 5f * u else 0f
-            drawLine(P.Lavender, Offset(50 * u, 34 * u), Offset(50 * u, (22 * u) + tap), strokeWidth = 3f * u, cap = StrokeCap.Round)
-            pointer(Offset(47 * u, 6 * u + tap), 0.9f * u)
+        // Soft shadow: shrinks as Kiki rises
+        val shadowW = (24f + lift * 1.2f).coerceAtLeast(14f)
+        drawOval(
+            P.Lavender.copy(alpha = 0.18f),
+            topLeft = Offset((46f - shadowW) * u, 93.4f * u),
+            size = Size(shadowW * 2f * u, 3.2f * u),
+        )
 
-            // Tap ripple
-            if (mood == Mood.ACTING) {
-                drawCircle(
-                    P.Peach.copy(alpha = (1f - loop) * 0.8f),
-                    radius = (6 + loop * 14) * u,
-                    center = Offset(54 * u, 22 * u),
-                    style = Stroke(2f * u),
+        translate(top = lift * u) {
+            rotate(tilt, pivot = Offset(46f * u, 55f * u)) {
+                drawPath(kikiPath(u), P.Lavender)
+                drawEyes(mood, u, wave, blink)
+            }
+        }
+    }
+}
+
+/** Rounded pointer silhouette (0..100 box, scaled by [u]). Same path as kiki-shape.json. */
+private fun kikiPath(u: Float): Path = Path().apply {
+    moveTo(24.71f * u, 12.72f * u)
+    quadraticBezierTo(16f * u, 6f * u, 16f * u, 17f * u)
+    lineTo(16f * u, 72f * u)
+    quadraticBezierTo(16f * u, 82f * u, 24.19f * u, 76.27f * u)
+    lineTo(30.27f * u, 72.01f * u)
+    quadraticBezierTo(36f * u, 68f * u, 38.82f * u, 74.41f * u)
+    lineTo(44.18f * u, 86.59f * u)
+    quadraticBezierTo(47f * u, 93f * u, 53.52f * u, 90.46f * u)
+    lineTo(58.48f * u, 88.54f * u)
+    quadraticBezierTo(65f * u, 86f * u, 62.21f * u, 79.58f * u)
+    lineTo(57.39f * u, 68.5f * u)
+    quadraticBezierTo(55f * u, 63f * u, 60.97f * u, 62.42f * u)
+    lineTo(75.05f * u, 61.06f * u)
+    quadraticBezierTo(86f * u, 60f * u, 77.29f * u, 53.28f * u)
+    close()
+}
+
+// Eye placement: centre x 36, y 45, spacing 14, pill 4.6 x 11
+private const val EYE_X = 36f
+private const val EYE_Y = 45f
+private const val EYE_GAP = 14f
+private const val EYE_W = 4.6f
+private const val EYE_H = 11f
+
+private fun DrawScope.drawEyes(mood: Mood, u: Float, wave: Float, blink: Float) {
+    val xs = listOf(EYE_X - EYE_GAP / 2, EYE_X + EYE_GAP / 2)
+    when (mood) {
+        Mood.DONE -> xs.forEach { cx ->
+            val p = Path().apply {
+                moveTo((cx - 4f) * u, (EYE_Y + 2f) * u)
+                quadraticBezierTo(cx * u, (EYE_Y - 6f) * u, (cx + 4f) * u, (EYE_Y + 2f) * u)
+            }
+            drawPath(p, P.Ink, style = Stroke(3.2f * u, cap = StrokeCap.Round))
+        }
+        Mood.ERROR -> xs.forEach { cx ->
+            drawRoundRect(
+                P.Ink,
+                topLeft = Offset((cx - 4f) * u, (EYE_Y + 2f) * u),
+                size = Size(8f * u, 3.4f * u),
+                cornerRadius = CornerRadius(1.7f * u),
+            )
+        }
+        else -> {
+            val (dx, dy, scaleH) = when (mood) {
+                Mood.THINKING -> Triple(2f, -2.5f, 0.82f)
+                Mood.READING -> Triple(glance(wave) * 2.5f, 0f, 1f)
+                Mood.ACTING -> Triple(0f, 0f, 0.75f)
+                else -> Triple(0f, 0f, blink)
+            }
+            val h = EYE_H * scaleH
+            xs.forEach { cx ->
+                drawRoundRect(
+                    P.Ink,
+                    topLeft = Offset((cx + dx - EYE_W / 2) * u, (EYE_Y + dy - h / 2) * u),
+                    size = Size(EYE_W * u, h * u),
+                    cornerRadius = CornerRadius(EYE_W / 2 * u),
                 )
             }
-
-            // Body
-            drawOval(P.Lavender, topLeft = Offset(20 * u, 32 * u), size = Size(60 * u, 54 * u))
-
-            // Cheeks
-            drawCircle(P.Peach.copy(alpha = 0.75f), 4.5f * u, Offset(32 * u, 66 * u))
-            drawCircle(P.Peach.copy(alpha = 0.75f), 4.5f * u, Offset(68 * u, 66 * u))
-
-            // Eyes
-            val look = when (mood) {
-                Mood.READING -> Offset(wave * 5f * u, 1f * u)
-                Mood.THINKING -> Offset(3f * u, -4f * u)
-                else -> Offset.Zero
-            }
-            when (mood) {
-                Mood.DONE -> {
-                    happyEye(Offset(40 * u, 58 * u), u)
-                    happyEye(Offset(60 * u, 58 * u), u)
-                }
-                Mood.ERROR -> {
-                    drawLine(P.Ink, Offset(35 * u, 58 * u), Offset(45 * u, 58 * u), 3f * u, StrokeCap.Round)
-                    drawLine(P.Ink, Offset(55 * u, 58 * u), Offset(65 * u, 58 * u), 3f * u, StrokeCap.Round)
-                }
-                else -> {
-                    val open = if (mood == Mood.ACTING) 0.75f else blink
-                    eye(Offset(40 * u, 57 * u) + look, u, open)
-                    eye(Offset(60 * u, 57 * u) + look, u, open)
-                }
-            }
-
-            // Mouth
-            val mouth = Path()
-            when (mood) {
-                Mood.ERROR -> {
-                    mouth.moveTo(44 * u, 73 * u); mouth.quadraticBezierTo(50 * u, 68 * u, 56 * u, 73 * u)
-                    drawPath(mouth, P.Ink, style = Stroke(2.5f * u, cap = StrokeCap.Round))
-                }
-                Mood.THINKING, Mood.READING ->
-                    drawCircle(P.Ink, 2.2f * u, Offset(50 * u, 70 * u))
-                else -> {
-                    mouth.moveTo(44 * u, 68 * u); mouth.quadraticBezierTo(50 * u, 74 * u, 56 * u, 68 * u)
-                    drawPath(mouth, P.Ink, style = Stroke(2.5f * u, cap = StrokeCap.Round))
-                }
-            }
-
-            // Thinking dots
-            if (mood == Mood.THINKING) {
-                repeat(3) { i ->
-                    val a = ((loop * 3 - i).mod(3f)).let { if (it < 1f) it else 0f }
-                    drawCircle(P.Butter.copy(alpha = 0.4f + a * 0.6f), 3f * u, Offset((70 + i * 8) * u, (30 - i * 6) * u))
-                }
-            }
         }
     }
 }
 
-private fun DrawScope.eye(c: Offset, u: Float, open: Float) {
-    val w = 7f * u
-    val h = 10f * u * open
-    drawOval(P.Ink, topLeft = Offset(c.x - w / 2, c.y - h / 2), size = Size(w, h))
-    if (open > 0.5f) drawCircle(Color.White, 1.6f * u, Offset(c.x + 1.2f * u, c.y - 2f * u))
-}
-
-private fun DrawScope.happyEye(c: Offset, u: Float) {
-    val p = Path().apply {
-        moveTo(c.x - 5 * u, c.y + 2 * u)
-        quadraticBezierTo(c.x, c.y - 5 * u, c.x + 5 * u, c.y + 2 * u)
-    }
-    drawPath(p, P.Ink, style = Stroke(3f * u, cap = StrokeCap.Round))
-}
-
-/** The heykiki pointer, drawn at [origin] with scale [s] (24-unit grid). */
-private fun DrawScope.pointer(origin: Offset, s: Float) {
-    val pts = listOf(5f to 3f, 5f to 19.5f, 9.4f to 15.3f, 12.2f to 21.4f, 15.2f to 20f, 12.4f to 14f, 18.5f to 13.6f)
-    val path = Path().apply {
-        pts.forEachIndexed { i, (x, y) ->
-            val px = origin.x + (x - 5f) * s
-            val py = origin.y + (y - 3f) * s
-            if (i == 0) moveTo(px, py) else lineTo(px, py)
-        }
-        close()
-    }
-    drawPath(path, P.Butter)
-    drawPath(path, P.Ink, style = Stroke(1.6f * s, join = StrokeJoin.Round))
-}
+/** Turns a sine into a glance that holds at each side: snappy move, short dwell. */
+private fun glance(w: Float): Float = (w * 1.6f).coerceIn(-1f, 1f)

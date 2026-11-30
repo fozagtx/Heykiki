@@ -53,7 +53,7 @@ One screen for everything: ask, watch Kiki work, open the app, check your setup.
 Kiki's face tells you what it's doing, so you're never left guessing.
 
 <p align="center">
-  <img src="docs/screenshots/mascot-moods.png" width="80%" alt="Kiki's moods: ready, reading, done, thinking, tapping, hit a snag" />
+  <img src="docs/screenshots/mascot-moods.png" width="80%" alt="Kiki, a lavender pointer with two eyes, in six moods" />
 </p>
 
 <br/>
