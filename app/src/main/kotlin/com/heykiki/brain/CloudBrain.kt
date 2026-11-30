@@ -1,0 +1,163 @@
+package com.heykiki.brain
+
+import com.heykiki.screen.KikiAccessibilityService
+import com.heykiki.screen.UiElement
+import com.heykiki.screen.toTable
+import com.google.firebase.Firebase
+import com.google.firebase.ai.InferenceMode
+import com.google.firebase.ai.InferenceSource
+import com.google.firebase.ai.OnDeviceConfig
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.FunctionDeclaration
+import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.Tool
+import com.google.firebase.ai.type.content
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * The cloud half of Kiki's brain: multi-step planning + function calling.
+ * Agent loop: snapshot screen → cloud model emits one action → execute →
+ * observe → repeat until `done`. PREFER_ON_DEVICE routing still lets the SDK
+ * route anything Nano supports to the local model.
+ */
+@OptIn(com.google.firebase.ai.type.PublicPreviewAPI::class)
+class CloudBrain(private val cloudModelName: String = "gemini-3.1-flash-lite") {
+
+    data class StepLog(val action: String, val result: String, val tier: NanoBrain.Tier)
+
+    private val tools: List<Tool> = listOf(
+        Tool.functionDeclarations(
+            listOf(
+                FunctionDeclaration(
+                    "tap",
+                    "Tap the screen element with the given ref",
+                    mapOf("ref" to Schema.string("element ref like @e3")),
+                ),
+                FunctionDeclaration(
+                    "type",
+                    "Type text into an editable element",
+                    mapOf(
+                        "ref" to Schema.string("element ref of the editable field"),
+                        "text" to Schema.string("text to type"),
+                    ),
+                ),
+                FunctionDeclaration(
+                    "scroll",
+                    "Scroll the screen",
+                    mapOf("down" to Schema.boolean("true to scroll down")),
+                ),
+                FunctionDeclaration("back", "Press the system back button", emptyMap()),
+                FunctionDeclaration(
+                    "open_app",
+                    "Open an app by its package name",
+                    mapOf("package" to Schema.string("android package name, e.g. com.spotify.music")),
+                ),
+                FunctionDeclaration(
+                    "done",
+                    "Declare the task finished",
+                    mapOf("summary" to Schema.string("what was accomplished")),
+                ),
+                FunctionDeclaration(
+                    "reply",
+                    "Answer the user in words (no screen action needed)",
+                    mapOf("text" to Schema.string("the reply")),
+                ),
+            ),
+        ),
+    )
+    private fun model() = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+        modelName = cloudModelName,
+        tools = tools,
+        onDeviceConfig = OnDeviceConfig(mode = InferenceMode.PREFER_ON_DEVICE),
+    )
+
+    suspend fun runTask(
+        task: String,
+        screen: KikiAccessibilityService,
+        onStep: suspend (StepLog) -> Unit,
+        maxSteps: Int = 12,
+    ): String {
+        val chat = model().startChat()
+
+        chat.sendMessage(
+            content {
+                text(
+                    """
+                    You are Kiki, an AI agent operating an Android phone through the accessibility tree.
+                    The screen is given as a table of numbered elements (@eN). Use one function call per turn.
+                    Be economical. When the task is complete, call done() with a summary.
+                    When no screen action is needed, call reply().
+                    TASK: $task
+                    """.trimIndent(),
+                )
+            },
+        )
+
+        repeat(maxSteps) {
+            val snap = screen.currentSnapshot()
+            val table = snap?.toTable() ?: "Screen not readable (locked or protected)."
+
+            val response = chat.sendMessage(content { text(table) })
+            val call = response.functionCalls.firstOrNull()
+
+            if (call == null) {
+                val text = response.text ?: "(no response)"
+                onStep(StepLog("reply", text, tier(response)))
+                return text
+            }
+
+            val log = execute(call.name, call.args, screen)
+            onStep(log)
+            if (call.name == "done") return log.result
+        }
+        return "Stopped after $maxSteps steps."
+    }
+
+    private suspend fun execute(
+        name: String,
+        args: Map<String, JsonElement>,
+        screen: KikiAccessibilityService,
+    ): StepLog {
+        fun str(key: String) = (args[key] as? JsonPrimitive)?.content
+
+        val result = when (name) {
+            "tap" -> {
+                val el = findElement(screen, str("ref"))
+                el?.let { screen.tap(it).toString() } ?: "element ${str("ref")} not found"
+            }
+            "type" -> {
+                val el = findElement(screen, str("ref"))
+                el?.let { screen.typeText(it, str("text") ?: "").toString() }
+                    ?: "element ${str("ref")} not found"
+            }
+            "scroll" -> screen.scroll(str("down") != "false").toString()
+            "back" -> screen.back().toString()
+            "open_app" -> openApp(str("package") ?: "").toString()
+            "reply" -> str("text") ?: ""
+            else -> "unknown action $name"
+        }
+        return StepLog(name, result, NanoBrain.Tier.CLOUD)
+    }
+
+    private fun findElement(screen: KikiAccessibilityService, ref: String?): UiElement? =
+        screen.currentSnapshot()?.elements?.firstOrNull { it.ref == ref }
+
+    private fun openApp(pkg: String): Boolean = runCatching {
+        val context = appContext ?: return false
+        context.packageManager.getLaunchIntentForPackage(pkg)?.let {
+            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(it)
+            true
+        } ?: false
+    }.getOrDefault(false)
+
+    private fun tier(response: com.google.firebase.ai.type.GenerateContentResponse): NanoBrain.Tier =
+        if (response.inferenceSource == InferenceSource.ON_DEVICE) NanoBrain.Tier.ON_DEVICE else NanoBrain.Tier.CLOUD
+
+    companion object {
+        @Volatile
+        var appContext: android.content.Context? = null
+    }
+}

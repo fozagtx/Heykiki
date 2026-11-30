@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- K: simple geometric mark -->
+    <path
+        android:fillColor="#5CF2C7"
+        android:pathData="M40,30 L46,30 L46,50 L62,30 L70,30 L54,52 L70,78 L62,78 L46,54 L46,78 L40,78 Z" />
+    <path
+        android:fillColor="#FFB86C"
+        android:pathData="M78,29 a5,5 0 1,0 0.001,0 Z" />
+</vector>
