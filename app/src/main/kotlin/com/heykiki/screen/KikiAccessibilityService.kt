@@ -39,11 +39,28 @@ class KikiAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         connected.value = true
+        // Routines that came due while the phone was locked run the moment it's unlocked.
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, unlockReceiver, android.content.IntentFilter(Intent.ACTION_USER_PRESENT),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        com.heykiki.routines.Routines.scheduleAll(this)
+    }
+
+    private val unlockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            com.heykiki.routines.Routines.runDueIfPossible(context)
+        }
+    }
+
+    private fun stopUnlockWatch() {
+        runCatching { unregisterReceiver(unlockReceiver) }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
+        stopUnlockWatch()
         if (instance === this) {
             instance = null
             connected.value = false
@@ -54,6 +71,7 @@ class KikiAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        stopUnlockWatch()
         if (instance === this) {
             instance = null
             connected.value = false

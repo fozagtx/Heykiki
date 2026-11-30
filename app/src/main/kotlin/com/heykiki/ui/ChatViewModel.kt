@@ -200,10 +200,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Run a task through the hybrid agent: Nano classifies, cloud plans + acts. */
-    fun sendTask(task: String) {
+    fun sendTask(task: String, fromRoutine: Boolean = false) {
         val text = task.trim()
         if (text.isEmpty()) return
-        addMessage(text, fromUser = true)
+        if (_busy.value) return
+        addMessage(if (fromRoutine) "Routine: $text" else text, fromUser = true)
 
         val screen = KikiAccessibilityService.instance
         if (screen == null) {

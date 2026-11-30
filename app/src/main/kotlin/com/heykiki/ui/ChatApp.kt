@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Visibility
@@ -103,6 +104,7 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
     val activeApp by vm.activeApp.collectAsState()
     var input by remember { mutableStateOf("") }
     var showSheet by remember { mutableStateOf(false) }
+    var showRoutines by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, busy, activeApp) {
@@ -116,6 +118,10 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                 onDeviceReady = onDeviceReady,
                 phoneConnected = phoneConnected,
                 onDismiss = { showSheet = false },
+                onRoutines = {
+                    showSheet = false
+                    showRoutines = true
+                },
                 onClear = {
                     vm.clearHistory()
                     showSheet = false
@@ -165,6 +171,7 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                 InputBar(input, { input = it }, vm, busy, phoneConnected)
             }
         }
+        if (showRoutines) RoutinesScreen(onBack = { showRoutines = false })
     }
 }
 
@@ -530,6 +537,7 @@ fun SetupSheet(
     phoneConnected: Boolean,
     onDismiss: () -> Unit,
     onClear: () -> Unit,
+    onRoutines: () -> Unit = {},
 ) {
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -553,6 +561,9 @@ fun SetupSheet(
                 if (phoneConnected) P.Sage else P.Peach,
             )
             SetupRow("Cloud", "Handles bigger tasks.", Icons.Outlined.Cloud, P.Sage)
+            Box(Modifier.tap(onClick = onRoutines)) {
+                SetupRow("Routines", "Tasks Kiki runs on a schedule.", Icons.Outlined.Schedule, P.Butter)
+            }
 
             Spacer(Modifier.height(20.dp))
             Text(

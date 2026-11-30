@@ -50,6 +50,16 @@ One screen for everything: ask, watch Kiki work, open the app, check your setup.
 
 <br/>
 
+## Routines
+
+Give Kiki a task and a time: *"Every weekday at 8:30, tell me my unread messages."* If your phone is locked, Kiki waits and starts the moment you unlock. A notification lets you skip it.
+
+<p align="center">
+  <img src="docs/screenshots/routines.png" width="100%" alt="Routines: empty state, list, new routine editor, waiting notification on the lock screen" />
+</p>
+
+<br/>
+
 ## Meet Kiki
 
 <p align="center"><img src="docs/screenshots/app-icon.png" width="80%" alt="heykiki app icon on a home screen" /></p>
