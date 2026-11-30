@@ -23,6 +23,10 @@ data class KikiMessage(
     val fromUser: Boolean,
     val tier: NanoBrain.Tier? = null,
     val steps: List<StepLogUi> = emptyList(),
+    /** App Kiki worked in for this reply (package name), if any. */
+    val app: String? = null,
+    /** Last screen Kiki saw in that app. In memory only, never saved. */
+    val preview: android.graphics.Bitmap? = null,
 )
 
 /** What Kiki is doing right now; drives the mascot and its status line. */
@@ -34,7 +38,7 @@ data class KikiStatus(val mood: Mood, val label: String)
 private data class StoredStep(val a: String, val t: String, val d: String)
 
 @Serializable
-private data class StoredMessage(val text: String, val user: Boolean, val tier: String? = null, val steps: List<StoredStep> = emptyList())
+private data class StoredMessage(val text: String, val user: Boolean, val tier: String? = null, val steps: List<StoredStep> = emptyList(), val app: String? = null)
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -58,15 +62,32 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Show the result mood briefly, then settle back to idle. */
     private suspend fun finish(mood: Mood, label: String) {
         setStatus(mood, label)
+        _screenPeek.value = null
+        _activeApp.value = null
         kotlinx.coroutines.delay(2500)
         if (!_busy.value) {
             setStatus(Mood.IDLE, "Ready")
             _screenPeek.value = null
+            _activeApp.value = null
         }
     }
 
+    /** App Kiki is working in right now (package name). */
+    private val _activeApp = MutableStateFlow<String?>(null)
+    val activeApp: StateFlow<String?> = _activeApp
+
     private suspend fun peek(screen: KikiAccessibilityService) {
+        screen.currentPackage()?.let { _activeApp.value = it }
         screen.captureScreen()?.let { _screenPeek.value = it }
+    }
+
+    /** Open the app Kiki was working in. */
+    fun openApp(pkg: String) {
+        val ctx = getApplication<Application>()
+        ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
+            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(it)
+        }
     }
 
     private fun labelFor(action: String): Pair<Mood, String> = when (action) {
@@ -114,6 +135,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     fromUser = it.user,
                     tier = it.tier?.let { t -> NanoBrain.Tier.valueOf(t) },
                     steps = it.steps.map { s -> StepLogUi(s.a, NanoBrain.Tier.valueOf(s.t), s.d, 0) },
+                    app = it.app,
                 )
             }
         }
@@ -127,6 +149,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     user = it.fromUser,
                     tier = it.tier?.name,
                     steps = it.steps.map { s -> StoredStep(s.action, s.tier.name, s.detail) },
+                    app = it.app,
                 )
             }
             prefs.edit().putString("history", json.encodeToString(stored)).apply()
@@ -234,7 +257,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         tier: NanoBrain.Tier? = null,
         steps: List<StepLogUi> = emptyList(),
     ) {
-        _messages.value = _messages.value + KikiMessage(text, fromUser, tier, steps)
+        val withApp = !fromUser && _busy.value
+        _messages.value = _messages.value + KikiMessage(
+            text, fromUser, tier, steps,
+            app = if (withApp) _activeApp.value else null,
+            preview = if (withApp) _screenPeek.value else null,
+        )
         saveHistory()
     }
 }

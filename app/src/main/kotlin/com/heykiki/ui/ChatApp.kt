@@ -11,11 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.offset
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,8 +18,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -44,7 +40,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,18 +56,35 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.heykiki.brain.NanoBrain
 import com.heykiki.screen.KikiAccessibilityService
 
 // Suggestion chips: only capabilities that genuinely run without further setup.
 private val CHIPS = listOf("Summarize this screen", "Open the clock app")
+
+/** Spacing scale used across the chat (4-pt grid). */
+private object Sp {
+    val gutter = 20.dp       // screen side margin
+    val gap = 12.dp          // between messages
+    val bubbleH = 18.dp      // bubble horizontal padding
+    val bubbleV = 13.dp      // bubble vertical padding
+    val radius = 26.dp       // bubbles + cards
+    val headerH = 132.dp     // space the floating header covers
+}
 
 @Composable
 fun ChatApp(vm: ChatViewModel = viewModel()) {
@@ -78,12 +94,14 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
     val phoneConnected by KikiAccessibilityService.connected.collectAsState()
     val status by vm.status.collectAsState()
     val peekBitmap by vm.screenPeek.collectAsState()
+    val activeApp by vm.activeApp.collectAsState()
     var input by remember { mutableStateOf("") }
     var showSheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(messages.size, busy) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+    LaunchedEffect(messages.size, busy, activeApp) {
+        val last = messages.size + (if (busy) 1 else 0) - 1
+        if (last >= 0) listState.animateScrollToItem(last)
     }
 
     KikiTheme {
@@ -106,28 +124,39 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                     .systemBarsPadding()
                     .imePadding(),
             ) {
-                Header(status, onDeviceReady, phoneConnected, vm, onOpenSheet = { showSheet = true })
-                AnimatedVisibility(visible = peekBitmap != null && status.mood != Mood.IDLE) {
-                    peekBitmap?.let { ScreenPeek(it, status) }
-                }
-
-                if (messages.isEmpty()) {
-                    EmptyState(Modifier.weight(1f)) { input = it }
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    ) {
-                        items(messages) { msg -> MessageBubble(msg) }
+                // Messages scroll underneath the floating header
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (messages.isEmpty() && !busy) {
+                        EmptyState(Modifier.fillMaxSize().padding(top = Sp.headerH)) { input = it }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(Sp.gap),
+                            contentPadding = PaddingValues(
+                                start = Sp.gutter,
+                                end = Sp.gutter,
+                                top = Sp.headerH,
+                                bottom = 16.dp,
+                            ),
+                        ) {
+                            items(messages) { msg -> MessageBubble(msg, onOpenApp = vm::openApp) }
+                            if (busy) {
+                                item {
+                                    val app = activeApp
+                                    if (app != null) {
+                                        TaskCard(app, peekBitmap, status.label, live = true, onOpen = { vm.openApp(app) })
+                                    } else {
+                                        WorkingIndicator(status.label)
+                                    }
+                                }
+                            }
+                        }
                     }
+                    Header(status, onDeviceReady, phoneConnected, vm, onOpenSheet = { showSheet = true })
                 }
 
-                AnimatedVisibility(visible = busy) { WorkingIndicator(status.label) }
-                Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(P.Line))
-                QuickActions(vm, busy, phoneConnected)
-                InputBar(input, { input = it }, vm, busy)
+                InputBar(input, { input = it }, vm, busy, phoneConnected)
             }
         }
     }
@@ -142,8 +171,10 @@ private fun PastelPill(text: String, color: Color, modifier: Modifier = Modifier
         color = P.Ink,
         fontFamily = Sans,
         fontWeight = FontWeight.Bold,
-        fontSize = 12.sp,
-        modifier = modifier.background(color, K.rFull).padding(horizontal = 12.dp, vertical = 6.dp),
+        fontSize = 13.sp,
+        modifier = modifier
+            .background(color, K.rFull)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }
 
@@ -156,9 +187,26 @@ private fun Modifier.tap(enabled: Boolean = true, onClick: () -> Unit) = this
         onClick = onClick,
     )
 
-// ---------- Header ----------
+/** Name + icon of an installed app, for task cards. */
+private data class AppInfo(val label: String, val icon: ImageBitmap?)
 
-/** Muse-style header: menu left, Kiki avatar + live status centred, phone pill right. */
+@Composable
+private fun rememberAppInfo(pkg: String): AppInfo {
+    val ctx = LocalContext.current
+    return remember(pkg) {
+        val pm = ctx.packageManager
+        runCatching {
+            val info = pm.getApplicationInfo(pkg, 0)
+            AppInfo(
+                pm.getApplicationLabel(info).toString(),
+                runCatching { pm.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull(),
+            )
+        }.getOrElse { AppInfo(pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }, null) }
+    }
+}
+
+// ---------- Header (floats over the chat, like Muse) ----------
+
 @Composable
 private fun Header(
     status: KikiStatus,
@@ -170,12 +218,16 @@ private fun Header(
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .height(Sp.headerH)
+            // Paper fade so messages slide softly under the header
+            .background(Brush.verticalGradient(0.6f to P.Paper, 1f to P.Paper.copy(alpha = 0f)))
+            .padding(horizontal = Sp.gutter),
     ) {
         Box(
             Modifier
-                .align(Alignment.CenterStart)
-                .size(44.dp)
+                .align(Alignment.TopStart)
+                .padding(top = 14.dp)
+                .size(48.dp)
                 .background(K.Surface, CircleShape)
                 .border(1.dp, P.Line, CircleShape)
                 .tap(onClick = onOpenSheet),
@@ -185,76 +237,44 @@ private fun Header(
         }
 
         Column(
-            Modifier.align(Alignment.Center),
+            Modifier.align(Alignment.TopCenter).padding(top = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            KikiAvatar(status.mood, 60.dp)
+            KikiAvatar(status.mood, 64.dp)
             Column(
                 Modifier
-                    .offset(y = (-8).dp)
-                    .background(K.Surface, RoundedCornerShape(16.dp))
-                    .border(1.dp, P.Line, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 5.dp),
+                    .offset(y = (-10).dp)
+                    .widthIn(min = 148.dp)
+                    .background(K.Surface, RoundedCornerShape(18.dp))
+                    .border(1.dp, P.Line, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 16.dp, vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Kiki", color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Kiki", color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
                     if (status.mood == Mood.IDLE) (if (onDeviceReady) "Ready · cloud + offline" else "Ready") else status.label,
                     color = P.InkSoft,
                     fontFamily = Sans,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                 )
             }
         }
 
-        PastelPill(
+        Text(
             if (phoneConnected) "Connected" else "Connect",
-            if (phoneConnected) P.Sage else P.Peach,
-            Modifier.align(Alignment.CenterEnd).tap { vm.enableA11y() },
-        )
-    }
-}
-
-// ---------- Kiki's view ----------
-
-/** Live thumbnail of the screen Kiki is reading or acting on. Kept on the phone. */
-@Composable
-private fun ScreenPeek(bitmap: android.graphics.Bitmap, status: KikiStatus) {
-    val image = remember(bitmap) { bitmap.asImageBitmap() }
-    Row(
-        Modifier
-            .padding(horizontal = 20.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .background(K.Surface, RoundedCornerShape(20.dp))
-            .border(1.dp, P.Line, RoundedCornerShape(20.dp))
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(
-            image,
-            contentDescription = "Kiki's view of your screen",
-            contentScale = ContentScale.Crop,
+            color = P.Ink,
+            fontFamily = Sans,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
             modifier = Modifier
-                .width(64.dp)
-                .height(128.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .border(2.dp, P.Ink, RoundedCornerShape(12.dp)),
+                .align(Alignment.TopEnd)
+                .padding(top = 14.dp)
+                .height(48.dp)
+                .background(if (phoneConnected) P.Sage else P.Peach, K.rFull)
+                .tap { vm.enableA11y() }
+                .padding(horizontal = 18.dp, vertical = 14.dp),
         )
-        Spacer(Modifier.width(14.dp))
-        Column {
-            PastelPill("Kiki's view", P.Lavender)
-            Spacer(Modifier.height(8.dp))
-            Text(status.label, color = P.Ink, fontFamily = Serif, fontSize = 22.sp)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "This preview stays on your phone.",
-                color = P.InkSoft,
-                fontFamily = Sans,
-                fontWeight = FontWeight.Medium,
-                fontSize = 12.sp,
-            )
-        }
     }
 }
 
@@ -264,11 +284,9 @@ private fun ScreenPeek(bitmap: android.graphics.Bitmap, status: KikiStatus) {
 @Composable
 private fun EmptyState(modifier: Modifier = Modifier, onSuggest: (String) -> Unit) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp),
+        modifier = modifier.padding(horizontal = 28.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        KikiAvatar(Mood.IDLE, 96.dp, background = P.Butter)
-        Spacer(Modifier.height(20.dp))
         Text("What should Kiki do?", color = P.Ink, fontFamily = Serif, fontSize = 40.sp, lineHeight = 44.sp)
         Spacer(Modifier.height(12.dp))
         Text(
@@ -276,35 +294,32 @@ private fun EmptyState(modifier: Modifier = Modifier, onSuggest: (String) -> Uni
             color = P.InkSoft,
             fontFamily = Sans,
             fontWeight = FontWeight.Medium,
-            fontSize = 15.sp,
-            lineHeight = 22.sp,
+            fontSize = 16.sp,
+            lineHeight = 24.sp,
         )
         Spacer(Modifier.height(24.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CHIPS.forEach { chip -> SuggestionChip(chip) { onSuggest(chip) } }
+            CHIPS.forEach { chip ->
+                Text(
+                    chip,
+                    color = P.Ink,
+                    fontFamily = Sans,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp,
+                    modifier = Modifier
+                        .tap { onSuggest(chip) }
+                        .border(1.dp, P.Line, K.rFull)
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                )
+            }
         }
     }
-}
-
-@Composable
-private fun SuggestionChip(label: String, onClick: () -> Unit) {
-    Text(
-        label,
-        color = P.Ink,
-        fontFamily = Sans,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        modifier = Modifier
-            .tap(onClick = onClick)
-            .border(1.dp, P.Line, K.rFull)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-    )
 }
 
 // ---------- Messages ----------
 
 @Composable
-fun MessageBubble(msg: KikiMessage) {
+fun MessageBubble(msg: KikiMessage, onOpenApp: (String) -> Unit = {}) {
     val state = remember { MutableTransitionState(false).apply { targetState = true } }
     AnimatedVisibility(
         visibleState = state,
@@ -317,57 +332,140 @@ fun MessageBubble(msg: KikiMessage) {
         ) {
             Box(
                 Modifier
-                    .widthIn(max = 300.dp)
+                    .widthIn(max = 320.dp)
                     .background(
                         when {
                             msg.fromUser -> K.BubbleUser
                             msg.tier == NanoBrain.Tier.ON_DEVICE -> K.BubbleNano
                             else -> K.BubbleKiki
                         },
-                        RoundedCornerShape(
-                            topStart = 22.dp,
-                            topEnd = 22.dp,
-                            bottomStart = if (msg.fromUser) 22.dp else 6.dp,
-                            bottomEnd = if (msg.fromUser) 6.dp else 22.dp,
-                        ),
+                        RoundedCornerShape(Sp.radius),
                     )
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = Sp.bubbleH, vertical = Sp.bubbleV),
             ) {
                 Text(
                     msg.text,
                     color = if (msg.fromUser) P.Paper else P.Ink,
                     fontFamily = Sans,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp,
+                    fontSize = 17.sp,
+                    lineHeight = 25.sp,
                 )
             }
-            msg.tier?.let { TierBadge(it, Modifier.padding(top = 6.dp)) }
-            if (msg.steps.isNotEmpty()) StepsTrail(msg.steps)
+            if (msg.app != null) {
+                Spacer(Modifier.height(Sp.gap))
+                TaskCard(msg.app, msg.preview, "Done", live = false, onOpen = { onOpenApp(msg.app) })
+            }
+            if (msg.tier != null || msg.steps.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    msg.tier?.let { TierBadge(it) }
+                    if (msg.steps.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "${msg.steps.size} step${if (msg.steps.size == 1) "" else "s"}",
+                            color = K.TextLo,
+                            fontFamily = Sans,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Inline card for the app Kiki is working in, like Muse's "Browser · Browsing":
+ * app icon + name + what Kiki is doing, a live preview of that screen, and a button to jump there.
+ */
 @Composable
-private fun StepsTrail(steps: List<StepLogUi>) {
-    FlowRow(
-        Modifier.padding(top = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+private fun TaskCard(
+    pkg: String,
+    preview: android.graphics.Bitmap?,
+    label: String,
+    live: Boolean,
+    onOpen: () -> Unit,
+) {
+    val app = rememberAppInfo(pkg)
+    Column(
+        Modifier
+            .fillMaxWidth(0.9f)
+            .background(K.Surface, RoundedCornerShape(Sp.radius))
+            .border(1.dp, P.HairlineInk, RoundedCornerShape(Sp.radius))
+            .padding(16.dp),
     ) {
-        steps.take(4).forEach { s ->
-            Row(
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
                 Modifier
-                    .border(1.dp, P.Line, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .size(44.dp)
+                    .background(P.Lavender, RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(8.dp).background(tierColor(s.tier), CircleShape))
-                Spacer(Modifier.width(5.dp))
-                Text(s.action, color = P.Ink, fontFamily = Sans, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                if (app.icon != null) {
+                    Image(app.icon, contentDescription = null, modifier = Modifier.size(30.dp))
+                } else {
+                    Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, tint = P.Ink)
+                }
             }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(app.label, color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(label, color = K.TextLo, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+            }
+            if (live) LiveDot()
         }
+
+        if (preview != null) {
+            val image = remember(preview) { preview.asImageBitmap() }
+            Spacer(Modifier.height(14.dp))
+            Image(
+                image,
+                contentDescription = "What Kiki sees in ${app.label}",
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (live) 300.dp else 180.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .border(1.dp, P.HairlineInk, RoundedCornerShape(14.dp)),
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .background(P.Ink, K.rFull)
+                .tap(onClick = onOpen),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Open ${app.label}", color = P.Paper, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+    }
+}
+
+/** Small pulsing "live" pill: Kiki is in this app right now. */
+@Composable
+private fun LiveDot() {
+    val t = rememberInfiniteTransition(label = "live")
+    val a by t.animateFloat(
+        0.35f, 1f,
+        infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Reverse),
+        label = "a",
+    )
+    Row(
+        Modifier
+            .background(P.Lavender, K.rFull)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Visibility, contentDescription = null, tint = P.Ink.copy(alpha = a), modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Live", color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 12.sp)
     }
 }
 
@@ -388,19 +486,21 @@ private fun WorkingIndicator(label: String) {
         )
     }
     Row(
-        Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
+        Modifier
+            .background(K.Surface, RoundedCornerShape(Sp.radius))
+            .padding(horizontal = Sp.bubbleH, vertical = Sp.bubbleV),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         alphas.forEach {
             Box(
                 Modifier
-                    .padding(end = 4.dp)
-                    .size(6.dp)
+                    .padding(end = 5.dp)
+                    .size(7.dp)
                     .background(P.Ink.copy(alpha = it.value), CircleShape),
             )
         }
         Spacer(Modifier.width(6.dp))
-        Text(label, color = K.TextLo, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+        Text(label, color = K.TextLo, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp)
     }
 }
 
@@ -430,7 +530,7 @@ fun SetupSheet(
             )
             SetupRow(
                 "Phone control",
-                if (phoneConnected) "On. Kiki can see and use your apps." else "Off. Tap \"Connect phone\", then turn on Kiki Phone Control.",
+                if (phoneConnected) "On. Kiki can see and use your apps." else "Off. Tap \"Connect\", then turn on Kiki Phone Control.",
                 if (phoneConnected) P.Sage else P.Peach,
             )
             SetupRow("Cloud (Gemini Flash)", "Plans bigger, multi-step tasks.", P.Sage)
@@ -441,7 +541,7 @@ fun SetupSheet(
                 color = P.Ink,
                 fontFamily = Sans,
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 modifier = Modifier.tap(onClick = onClear).padding(vertical = 12.dp),
             )
             Spacer(Modifier.height(18.dp))
@@ -457,81 +557,76 @@ private fun SetupRow(title: String, body: String, dotColor: Color) {
             Box(Modifier.padding(top = 4.dp).size(12.dp).background(dotColor, CircleShape))
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(title, color = P.Ink, fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = P.Ink, fontFamily = Sans, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(2.dp))
-                Text(body, color = P.InkSoft, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 19.sp)
+                Text(body, color = P.InkSoft, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
     }
 }
 
-// ---------- Quick actions ----------
+// ---------- Input: one pill, like Muse ----------
 
 @Composable
-private fun QuickActions(vm: ChatViewModel, busy: Boolean, phoneConnected: Boolean) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val enabled = !busy && phoneConnected
-        PastelPill(
-            "Summarize screen",
-            if (enabled) P.Lavender else P.Line,
-            Modifier.tap(enabled = enabled) { vm.summarizeScreen() },
-        )
-        if (!phoneConnected) {
-            Spacer(Modifier.width(10.dp))
-            Text("Connect phone first", color = K.TextLo, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 12.sp)
-        }
-    }
-}
-
-// ---------- Input ----------
-
-@Composable
-private fun InputBar(input: String, onChange: (String) -> Unit, vm: ChatViewModel, busy: Boolean) {
+private fun InputBar(
+    input: String,
+    onChange: (String) -> Unit,
+    vm: ChatViewModel,
+    busy: Boolean,
+    phoneConnected: Boolean,
+) {
     val canSend = input.isNotBlank() && !busy
     Row(
         Modifier
+            .padding(start = Sp.gutter, end = Sp.gutter, top = 8.dp, bottom = 14.dp)
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
+            .height(56.dp)
+            .background(K.Surface, K.rFull)
+            .border(1.dp, P.Line, K.rFull)
+            .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Left: summarize the current screen
         Box(
             Modifier
-                .weight(1f)
-                .height(52.dp)
-                .background(K.Surface, K.rFull)
-                .border(1.dp, P.Line, K.rFull)
-                .padding(horizontal = 18.dp),
-            contentAlignment = Alignment.CenterStart,
+                .size(44.dp)
+                .tap(enabled = !busy && phoneConnected) { vm.summarizeScreen() },
+            contentAlignment = Alignment.Center,
         ) {
+            Icon(
+                Icons.Outlined.Visibility,
+                contentDescription = "Summarize screen",
+                tint = if (!busy && phoneConnected) P.Ink else K.TextLo,
+            )
+        }
+        Box(Modifier.weight(1f).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
             if (input.isEmpty()) {
-                Text("Tell Kiki what to do", color = K.TextLo, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                Text("Message Kiki", color = K.TextLo, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 17.sp)
             }
             BasicTextField(
                 value = input,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp),
+                textStyle = TextStyle(color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 17.sp),
                 cursorBrush = SolidColor(P.Ink),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Spacer(Modifier.width(10.dp))
         Box(
             Modifier
-                .size(52.dp)
-                .background(if (canSend) P.Ink else P.Line, CircleShape)
+                .size(44.dp)
+                .background(if (canSend) P.Ink else Color.Transparent, CircleShape)
                 .tap(enabled = canSend) {
                     vm.sendTask(input)
                     onChange("")
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.ArrowForward, contentDescription = "Send", tint = P.Paper)
+            Icon(
+                Icons.Filled.ArrowUpward,
+                contentDescription = "Send",
+                tint = if (canSend) P.Paper else K.TextLo,
+            )
         }
     }
 }

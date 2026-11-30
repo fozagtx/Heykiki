@@ -167,6 +167,10 @@ class KikiAccessibilityService : AccessibilityService() {
 
     fun back(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
 
+    /** Package of the app in front right now, or null if it's Kiki itself. */
+    fun currentPackage(): String? =
+        rootInActiveWindow?.packageName?.toString()?.takeIf { it != packageName }
+
     /**
      * Small screenshot of what Kiki is looking at, for the in-app "Kiki's view" card.
      * Stays in memory on the phone only; the agent itself still reads the screen as text.

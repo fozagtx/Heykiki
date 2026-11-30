@@ -50,7 +50,7 @@ Kiki is the little buddy at the top of the chat. Its face shows what the agent i
   <img src="docs/screenshots/mascot-moods.png" width="80%" alt="Kiki's moods: ready, reading your screen, done, thinking, tapping, hit a snag" />
 </p>
 
-While Kiki reads or works in another app, a **Kiki's view** card shows a small live preview of that screen, so you can see what it's looking at. The preview stays on your phone (Android 11 and newer).
+While Kiki works in another app, a card appears right in the chat: the app's name and icon, what Kiki is doing, a live preview of that screen, and an **Open** button to jump straight there. The preview stays on your phone (Android 11 and newer).
 
 <p align="center">
   <img src="docs/screenshots/chat-working.png" width="280" alt="Chat while Kiki is typing in Messages, with Kiki's view showing the screen" />
@@ -71,7 +71,7 @@ While Kiki reads or works in another app, a **Kiki's view** card shows a small l
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/chat-empty.png" width="200" /><br/><sub>Chat, ready for a task</sub></td>
-    <td align="center" colspan="2"><img src="docs/screenshots/chat-conversation.png" width="200" /><br/><sub>Each reply shows where it ran</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/chat-done.png" width="200" /><br/><sub>Each reply shows where it ran</sub></td>
   </tr>
 </table>
 

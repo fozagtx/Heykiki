@@ -79,6 +79,7 @@ object P {
     val Ink = Color(0xFF121212)
     val InkSoft = Color(0xFF3B3F3B)
     val Line = Color(0x33121212)
+    val HairlineInk = Color(0x1A121212)
     val Lavender = Color(0xFFCDB4F2)
     val Forest = Color(0xFF4F7D57)
     val Sage = Color(0xFFA8D5B4)
