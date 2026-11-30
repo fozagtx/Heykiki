@@ -167,6 +167,39 @@ class KikiAccessibilityService : AccessibilityService() {
 
     fun back(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
 
+    /**
+     * Small screenshot of what Kiki is looking at, for the in-app "Kiki's view" card.
+     * Stays in memory on the phone only; the agent itself still reads the screen as text.
+     * Needs Android 11+ (API 30); returns null on older phones or on failure.
+     */
+    suspend fun captureScreen(maxWidth: Int = 360): android.graphics.Bitmap? {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return null
+        return suspendCancellableCoroutine { cont ->
+            takeScreenshot(
+                android.view.Display.DEFAULT_DISPLAY,
+                mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(result: ScreenshotResult) {
+                        val bmp = runCatching {
+                            val hw = android.graphics.Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+                            val soft = hw?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                            result.hardwareBuffer.close()
+                            soft?.let {
+                                val h = (it.height * maxWidth.toFloat() / it.width).toInt()
+                                android.graphics.Bitmap.createScaledBitmap(it, maxWidth, h, true)
+                            }
+                        }.getOrNull()
+                        if (cont.isActive) cont.resume(bmp)
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        if (cont.isActive) cont.resume(null)
+                    }
+                },
+            )
+        }
+    }
+
     private fun scrollTarget(): Pair<Int, Int> {
         val snap = currentSnapshot()
         val scroller = snap?.elements?.firstOrNull { it.scrollable }

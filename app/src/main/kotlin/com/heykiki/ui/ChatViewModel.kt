@@ -25,6 +25,11 @@ data class KikiMessage(
     val steps: List<StepLogUi> = emptyList(),
 )
 
+/** What Kiki is doing right now; drives the mascot and its status line. */
+enum class Mood { IDLE, THINKING, READING, ACTING, DONE, ERROR }
+
+data class KikiStatus(val mood: Mood, val label: String)
+
 @Serializable
 private data class StoredStep(val a: String, val t: String, val d: String)
 
@@ -38,6 +43,41 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
+
+    private val _status = MutableStateFlow(KikiStatus(Mood.IDLE, "Ready"))
+    val status: StateFlow<KikiStatus> = _status
+
+    /** Last screen Kiki looked at (small, in memory only). */
+    private val _screenPeek = MutableStateFlow<android.graphics.Bitmap?>(null)
+    val screenPeek: StateFlow<android.graphics.Bitmap?> = _screenPeek
+
+    private fun setStatus(mood: Mood, label: String) {
+        _status.value = KikiStatus(mood, label)
+    }
+
+    /** Show the result mood briefly, then settle back to idle. */
+    private suspend fun finish(mood: Mood, label: String) {
+        setStatus(mood, label)
+        kotlinx.coroutines.delay(2500)
+        if (!_busy.value) {
+            setStatus(Mood.IDLE, "Ready")
+            _screenPeek.value = null
+        }
+    }
+
+    private suspend fun peek(screen: KikiAccessibilityService) {
+        screen.captureScreen()?.let { _screenPeek.value = it }
+    }
+
+    private fun labelFor(action: String): Pair<Mood, String> = when (action) {
+        "tap" -> Mood.ACTING to "Tapping"
+        "type" -> Mood.ACTING to "Typing"
+        "scroll" -> Mood.ACTING to "Scrolling"
+        "back" -> Mood.ACTING to "Going back"
+        "open_app" -> Mood.ACTING to "Opening an app"
+        "done", "reply" -> Mood.THINKING to "Wrapping up"
+        else -> Mood.READING to "Reading your screen"
+    }
 
     private val _onDeviceReady = MutableStateFlow(false)
     val onDeviceReady: StateFlow<Boolean> = _onDeviceReady
@@ -111,10 +151,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         _busy.value = true
+        setStatus(Mood.READING, "Reading your screen")
         viewModelScope.launch(Dispatchers.IO) {
             val t0 = System.currentTimeMillis()
             val runId = Telemetry.newRunId()
+            var ok = true
             try {
+                peek(screen)
                 val snap = screen.currentSnapshot()
                 val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
                 Telemetry.logStep(runId, 0, "summarize_screen", "ON_DEVICE", "ok", System.currentTimeMillis() - t0)
@@ -125,9 +168,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     steps = listOf(StepLogUi("summarize_screen", result.tier, "on-device", System.currentTimeMillis() - t0)),
                 )
             } catch (e: Exception) {
+                ok = false
                 addMessage("On-device summarize failed: ${e.message}", false)
             }
             _busy.value = false
+            if (ok) finish(Mood.DONE, "Done") else finish(Mood.ERROR, "Hit a snag")
         }
     }
 
@@ -144,9 +189,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         _busy.value = true
+        setStatus(Mood.THINKING, "Thinking")
         viewModelScope.launch(Dispatchers.IO) {
             val steps = mutableListOf<StepLogUi>()
             val runId = Telemetry.newRunId()
+            var ok = true
             try {
                 // Step 1: on-device routing decision (free, offline).
                 val route = NanoBrain.routeTask(text)
@@ -154,21 +201,30 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 Telemetry.logStep(runId, 0, "route_task", "ON_DEVICE", route.value.mode, 0)
 
                 if (route.value.mode == "SUMMARIZE_SCREEN") {
+                    setStatus(Mood.READING, "Reading your screen")
+                    peek(screen)
                     val snap = screen.currentSnapshot()
                     val result = NanoBrain.summarizeScreen(snap?.rawText ?: "")
                     steps += StepLogUi("summarize_screen", result.tier, "ok", 0)
                     addMessage(result.value, false, result.tier, steps)
                 } else {
                     // Step 2: cloud agent loop with tool calls.
+                    setStatus(Mood.READING, "Reading your screen")
+                    peek(screen)
                     val summary = cloudBrain.runTask(text, screen, onStep = { stepLog ->
                         steps += StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0)
+                        val (mood, label) = labelFor(stepLog.action)
+                        setStatus(mood, label)
+                        peek(screen)
                     })
                     addMessage(summary, false, NanoBrain.Tier.CLOUD, steps)
                 }
             } catch (e: Exception) {
+                ok = false
                 addMessage("Task failed: ${e.message}", false, NanoBrain.Tier.CLOUD, steps)
             }
             _busy.value = false
+            if (ok) finish(Mood.DONE, "Done") else finish(Mood.ERROR, "Hit a snag")
         }
     }
 

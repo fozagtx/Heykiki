@@ -42,6 +42,20 @@ Every reply is labelled so you always know which one ran.
 
 **Shows its work.** Each step shows whether it ran on your phone or in the cloud, and every step is logged.
 
+## Meet Kiki
+
+Kiki is the little buddy at the top of the chat. Its face shows what the agent is doing right now, and the status under it says it in words.
+
+<p align="center">
+  <img src="docs/screenshots/mascot-moods.png" width="80%" alt="Kiki's moods: ready, reading your screen, done, thinking, tapping, hit a snag" />
+</p>
+
+While Kiki reads or works in another app, a **Kiki's view** card shows a small live preview of that screen, so you can see what it's looking at. The preview stays on your phone (Android 11 and newer).
+
+<p align="center">
+  <img src="docs/screenshots/chat-working.png" width="280" alt="Chat while Kiki is typing in Messages, with Kiki's view showing the screen" />
+</p>
+
 ## A look inside
 
 <p align="center">
