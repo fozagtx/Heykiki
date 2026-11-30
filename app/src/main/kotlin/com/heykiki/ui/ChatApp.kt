@@ -74,10 +74,23 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
     val onDeviceReady by vm.onDeviceReady.collectAsState()
     val phoneConnected by KikiAccessibilityService.connected.collectAsState()
     var input by remember { mutableStateOf("") }
+    var showSheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, busy) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+    }
+
+    if (showSheet) {
+        SetupSheet(
+            onDeviceReady = onDeviceReady,
+            phoneConnected = phoneConnected,
+            onDismiss = { showSheet = false },
+            onClear = {
+                vm.clearHistory()
+                showSheet = false
+            },
+        )
     }
 
     KikiTheme {
@@ -88,7 +101,7 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                     .systemBarsPadding()
                     .imePadding(),
             ) {
-                Header(onDeviceReady, phoneConnected, vm)
+                Header(onDeviceReady, phoneConnected, vm, onOpenSheet = { showSheet = true })
                 Spacer(Modifier.height(2.dp))
 
                 if (messages.isEmpty()) {
@@ -115,7 +128,12 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
 // ---------- Header ----------
 
 @Composable
-private fun Header(onDeviceReady: Boolean, phoneConnected: Boolean, vm: ChatViewModel) {
+private fun Header(
+    onDeviceReady: Boolean,
+    phoneConnected: Boolean,
+    vm: ChatViewModel,
+    onOpenSheet: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -123,7 +141,16 @@ private fun Header(onDeviceReady: Boolean, phoneConnected: Boolean, vm: ChatView
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .pressScale()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onOpenSheet,
+                ),
+        ) {
             Box(
                 Modifier
                     .size(38.dp)
@@ -344,6 +371,66 @@ private fun WorkingIndicator() {
         }
         Spacer(Modifier.width(5.dp))
         Text("kiki is working", color = K.TextLo, fontSize = 12.sp)
+    }
+}
+
+// ---------- Setup / about sheet ----------
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun SetupSheet(
+    onDeviceReady: Boolean,
+    phoneConnected: Boolean,
+    onDismiss: () -> Unit,
+    onClear: () -> Unit,
+) {
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = K.Surface,
+        shape = RoundedCornerShape(topStart = K.rLg, topEnd = K.rLg),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+            Text("kiki setup", color = K.TextHi, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp)
+            Spacer(Modifier.height(14.dp))
+
+            SetupRow(
+                "✦ Gemini Nano (offline brain)",
+                if (onDeviceReady) "ready · steps run free and private on this phone" else "not available on this device · cloud-only",
+                if (onDeviceReady) K.Mint else K.TextLo,
+            )
+            Spacer(Modifier.height(10.dp))
+            SetupRow(
+                "⚡ Phone control",
+                if (phoneConnected) "connected · kiki can see and operate apps" else "off · tap \"enable phone\" then activate Kiki Phone Control",
+                if (phoneConnected) K.Mint else K.Amber,
+            )
+            Spacer(Modifier.height(10.dp))
+            SetupRow("☁ Cloud brain", "Firebase AI Logic · plans multi-step tasks", K.TextLo)
+
+            Spacer(Modifier.height(20.dp))
+            TextButton(onClick = onClear, shape = K.rFull) {
+                Text("clear chat history", color = K.TextLo, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun SetupRow(title: String, body: String, dotColor: Color) {
+    Row(verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier
+                .padding(top = 6.dp)
+                .size(7.dp)
+                .background(dotColor, CircleShape),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(title, color = K.TextHi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(2.dp))
+            Text(body, color = K.TextLo, fontSize = 12.sp, lineHeight = 17.sp)
+        }
     }
 }
 

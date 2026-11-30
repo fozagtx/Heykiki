@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 data class StepLogUi(val action: String, val tier: NanoBrain.Tier, val detail: String, val ms: Long)
 
@@ -21,6 +24,12 @@ data class KikiMessage(
     val tier: NanoBrain.Tier? = null,
     val steps: List<StepLogUi> = emptyList(),
 )
+
+@Serializable
+private data class StoredStep(val a: String, val t: String, val d: String)
+
+@Serializable
+private data class StoredMessage(val text: String, val user: Boolean, val tier: String? = null, val steps: List<StoredStep> = emptyList())
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -34,9 +43,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val onDeviceReady: StateFlow<Boolean> = _onDeviceReady
 
     private val cloudBrain = CloudBrain()
+    private val prefs = app.getSharedPreferences("kiki", android.content.Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true }
 
     init {
         CloudBrain.appContext = app
+        loadHistory()
         viewModelScope.launch {
             Telemetry.ensureSignedIn()
             withContext(Dispatchers.IO) {
@@ -48,6 +60,42 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { NanoBrain.warmUp() }
             }
         }
+    }
+
+    // ---------- Local history (real persistence, no cloud needed) ----------
+
+    private fun loadHistory() {
+        runCatching {
+            val raw = prefs.getString("history", null) ?: return
+            val stored = json.decodeFromString<List<StoredMessage>>(raw)
+            _messages.value = stored.map {
+                KikiMessage(
+                    text = it.text,
+                    fromUser = it.user,
+                    tier = it.tier?.let { t -> NanoBrain.Tier.valueOf(t) },
+                    steps = it.steps.map { s -> StepLogUi(s.a, NanoBrain.Tier.valueOf(s.t), s.d, 0) },
+                )
+            }
+        }
+    }
+
+    private fun saveHistory() {
+        runCatching {
+            val stored = _messages.value.takeLast(50).map {
+                StoredMessage(
+                    text = it.text,
+                    user = it.fromUser,
+                    tier = it.tier?.name,
+                    steps = it.steps.map { s -> StoredStep(s.action, s.tier.name, s.detail) },
+                )
+            }
+            prefs.edit().putString("history", json.encodeToString(stored)).apply()
+        }
+    }
+
+    fun clearHistory() {
+        _messages.value = emptyList()
+        prefs.edit().remove("history").apply()
     }
 
     fun a11yEnabled(): Boolean = KikiAccessibilityService.isReady()
@@ -131,5 +179,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         steps: List<StepLogUi> = emptyList(),
     ) {
         _messages.value = _messages.value + KikiMessage(text, fromUser, tier, steps)
+        saveHistory()
     }
 }
