@@ -1,23 +1,24 @@
 package com.heykiki.ui
 
-import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,17 +36,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,8 +51,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,20 +78,20 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
     }
 
-    if (showSheet) {
-        SetupSheet(
-            onDeviceReady = onDeviceReady,
-            phoneConnected = phoneConnected,
-            onDismiss = { showSheet = false },
-            onClear = {
-                vm.clearHistory()
-                showSheet = false
-            },
-        )
-    }
-
     KikiTheme {
-        Surface(Modifier.fillMaxSize()) {
+        if (showSheet) {
+            SetupSheet(
+                onDeviceReady = onDeviceReady,
+                phoneConnected = phoneConnected,
+                onDismiss = { showSheet = false },
+                onClear = {
+                    vm.clearHistory()
+                    showSheet = false
+                },
+            )
+        }
+
+        Surface(Modifier.fillMaxSize(), color = P.Paper) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -102,7 +99,6 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                     .imePadding(),
             ) {
                 Header(onDeviceReady, phoneConnected, vm, onOpenSheet = { showSheet = true })
-                Spacer(Modifier.height(2.dp))
 
                 if (messages.isEmpty()) {
                     EmptyState(Modifier.weight(1f)) { input = it }
@@ -110,20 +106,44 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     ) {
                         items(messages) { msg -> MessageBubble(msg) }
                     }
                 }
 
                 AnimatedVisibility(visible = busy) { WorkingIndicator() }
+                Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(P.Line))
                 QuickActions(vm, busy, phoneConnected)
                 InputBar(input, { input = it }, vm, busy)
             }
         }
     }
 }
+
+// ---------- Shared bits ----------
+
+@Composable
+private fun PastelPill(text: String, color: Color, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        color = P.Ink,
+        fontFamily = Sans,
+        fontWeight = FontWeight.Bold,
+        fontSize = 12.sp,
+        modifier = modifier.background(color, K.rFull).padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+private fun Modifier.tap(enabled: Boolean = true, onClick: () -> Unit) = this
+    .pressScale()
+    .clickable(
+        interactionSource = MutableInteractionSource(),
+        indication = null,
+        enabled = enabled,
+        onClick = onClick,
+    )
 
 // ---------- Header ----------
 
@@ -137,147 +157,86 @@ private fun Header(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .pressScale()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onOpenSheet,
-                ),
+            modifier = Modifier.weight(1f).tap(onClick = onOpenSheet),
         ) {
-            Box(
-                Modifier
-                    .size(38.dp)
-                    .background(Brush.linearGradient(listOf(K.Mint, Color(0xFF2BD9F2))), RoundedCornerShape(K.rSm)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("K", color = Color(0xFF06231A), fontSize = 19.sp, fontWeight = FontWeight.Black)
-            }
-            Spacer(Modifier.width(10.dp))
+            KikiMark(24.dp)
+            Spacer(Modifier.width(8.dp))
             Column {
+                Text("heykiki", color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text(
-                    "heykiki",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.3).sp,
-                    color = K.TextHi,
-                )
-                Text(
-                    when {
-                        onDeviceReady -> "Nano ready · offline capable"
-                        phoneConnected -> "agent connected · cloud inference"
-                        else -> "cloud-only device"
-                    },
-                    fontSize = 11.sp,
+                    if (onDeviceReady) "Cloud + offline ready" else "Cloud only on this phone",
                     color = K.TextLo,
-                    letterSpacing = 0.1.sp,
+                    fontFamily = Sans,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
                 )
             }
         }
-
-        TextButton(
-            onClick = { vm.enableA11y() },
-            shape = K.rFull,
-            colors = ButtonDefaults.textButtonColors(
-                contentColor = if (phoneConnected) K.Mint else K.Amber,
-            ),
-        ) {
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .background(if (phoneConnected) K.Mint else K.Amber, CircleShape),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                if (phoneConnected) "phone connected" else "enable phone",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        PastelPill(
+            if (phoneConnected) "Phone connected" else "Connect phone",
+            if (phoneConnected) P.Sage else P.Peach,
+            Modifier.tap { vm.enableA11y() },
+        )
     }
 }
 
 // ---------- Empty state ----------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EmptyState(modifier: Modifier = Modifier, onSuggest: (String) -> Unit) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp),
         verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PastelPill("Cloud", P.Sage)
+            PastelPill("On your phone", P.Lavender)
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("What should Kiki do?", color = P.Ink, fontFamily = Serif, fontSize = 40.sp, lineHeight = 44.sp)
+        Spacer(Modifier.height(12.dp))
         Text(
-            "✦",
-            color = K.Mint,
-            fontSize = 40.sp,
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "Your phone's\noffline-first agent",
-            color = K.TextHi,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.ExtraBold,
-            lineHeight = 31.sp,
-            letterSpacing = (-0.5).sp,
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Kiki reads your screen and works your apps.\nSmall steps run on-device; hard thinking in the cloud.",
-            color = K.TextLo,
-            fontSize = 13.sp,
-            lineHeight = 19.sp,
+            "Ask a question or give it a task. Kiki reads your screen and works your apps.",
+            color = P.InkSoft,
+            fontFamily = Sans,
+            fontWeight = FontWeight.Medium,
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
         )
         Spacer(Modifier.height(24.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CHIPS.forEach { chip -> SuggestionChip(chip) { onSuggest(chip) } }
-        }
-        Spacer(Modifier.height(28.dp))
-        // Legend: how routing works — real product education, not decoration
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).background(K.Mint, CircleShape))
-                Spacer(Modifier.width(5.dp))
-                Text("✦ on-device", color = K.Mint, fontSize = 11.sp)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).background(K.TextLo, CircleShape))
-                Spacer(Modifier.width(5.dp))
-                Text("☁ cloud", color = K.TextLo, fontSize = 11.sp)
-            }
         }
     }
 }
 
 @Composable
 private fun SuggestionChip(label: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .pressScale()
-            .background(K.Surface, K.rFull)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
+    Text(
+        label,
+        color = P.Ink,
+        fontFamily = Sans,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        modifier = Modifier
+            .tap(onClick = onClick)
+            .border(1.dp, P.Line, K.rFull)
             .padding(horizontal = 16.dp, vertical = 10.dp),
-    ) {
-        Text(label, color = K.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-    }
+    )
 }
 
 // ---------- Messages ----------
 
 @Composable
 fun MessageBubble(msg: KikiMessage) {
-    // Entrance: fade + 10dp slide, 220ms strong ease-out, from 96% scale
     val state = remember { MutableTransitionState(false).apply { targetState = true } }
-    androidx.compose.animation.AnimatedVisibility(
+    AnimatedVisibility(
         visibleState = state,
         enter = fadeIn(tween(220, easing = EaseOutStrong)) +
             slideInVertically(tween(220, easing = EaseOutStrong)) { it / 12 },
@@ -288,7 +247,7 @@ fun MessageBubble(msg: KikiMessage) {
         ) {
             Box(
                 Modifier
-                    .widthIn(max = 308.dp)
+                    .widthIn(max = 300.dp)
                     .background(
                         when {
                             msg.fromUser -> K.BubbleUser
@@ -296,47 +255,48 @@ fun MessageBubble(msg: KikiMessage) {
                             else -> K.BubbleKiki
                         },
                         RoundedCornerShape(
-                            topStart = if (msg.fromUser) K.rLg else 6.dp,
-                            topEnd = if (msg.fromUser) 6.dp else K.rLg,
-                            bottomStart = K.rLg,
-                            bottomEnd = K.rLg,
+                            topStart = 22.dp,
+                            topEnd = 22.dp,
+                            bottomStart = if (msg.fromUser) 22.dp else 6.dp,
+                            bottomEnd = if (msg.fromUser) 6.dp else 22.dp,
                         ),
                     )
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 Text(
                     msg.text,
-                    color = if (msg.fromUser) K.TextHi else K.Text,
+                    color = if (msg.fromUser) P.Paper else P.Ink,
+                    fontFamily = Sans,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 15.sp,
-                    lineHeight = 21.sp,
+                    lineHeight = 22.sp,
                 )
             }
-            msg.tier?.let { TierBadge(it, Modifier.padding(top = 5.dp, start = 5.dp, end = 5.dp)) }
+            msg.tier?.let { TierBadge(it, Modifier.padding(top = 6.dp)) }
             if (msg.steps.isNotEmpty()) StepsTrail(msg.steps)
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StepsTrail(steps: List<StepLogUi>) {
-    Row(
-        Modifier.padding(top = 5.dp, start = 6.dp),
+    FlowRow(
+        Modifier.padding(top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        steps.take(4).forEachIndexed { i, s ->
-            val color = if (s.tier == NanoBrain.Tier.ON_DEVICE) K.Mint else K.TextLo
+        steps.take(4).forEach { s ->
             Row(
                 Modifier
-                    .background(K.SurfaceHi, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                    .border(1.dp, P.Line, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(s.action, color = K.Text, fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.width(4.dp))
-                Box(Modifier.size(4.dp).background(color, CircleShape))
+                Box(Modifier.size(8.dp).background(tierColor(s.tier), CircleShape))
+                Spacer(Modifier.width(5.dp))
+                Text(s.action, color = P.Ink, fontFamily = Sans, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             }
-            if (i < steps.size - 1) Text("·", color = K.TextLo, fontSize = 10.sp)
         }
     }
 }
@@ -348,7 +308,7 @@ private fun WorkingIndicator() {
     val transition = rememberInfiniteTransition(label = "work")
     val alphas = List(3) { i ->
         transition.animateFloat(
-            initialValue = 0.3f,
+            initialValue = 0.25f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
                 animation = tween(650, delayMillis = i * 170, easing = LinearEasing),
@@ -358,19 +318,19 @@ private fun WorkingIndicator() {
         )
     }
     Row(
-        Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+        Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         alphas.forEach {
             Box(
                 Modifier
                     .padding(end = 4.dp)
-                    .size(5.dp)
-                    .background(K.Mint.copy(alpha = it.value), CircleShape),
+                    .size(6.dp)
+                    .background(P.Ink.copy(alpha = it.value), CircleShape),
             )
         }
-        Spacer(Modifier.width(5.dp))
-        Text("kiki is working", color = K.TextLo, fontSize = 12.sp)
+        Spacer(Modifier.width(6.dp))
+        Text("Kiki is working", color = K.TextLo, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp)
     }
 }
 
@@ -386,31 +346,34 @@ fun SetupSheet(
 ) {
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = K.Surface,
-        shape = RoundedCornerShape(topStart = K.rLg, topEnd = K.rLg),
+        containerColor = P.Paper,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
-            Text("kiki setup", color = K.TextHi, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp)
-            Spacer(Modifier.height(14.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+            Text("Setup", color = P.Ink, fontFamily = Serif, fontSize = 32.sp)
+            Spacer(Modifier.height(18.dp))
 
             SetupRow(
-                "✦ Gemini Nano (offline brain)",
-                if (onDeviceReady) "ready · steps run free and private on this phone" else "not available on this device · cloud-only",
-                if (onDeviceReady) K.Mint else K.TextLo,
+                "Offline (Gemini Nano)",
+                if (onDeviceReady) "Ready. Some steps run free and private on this phone." else "Not available on this phone. Kiki uses the cloud.",
+                if (onDeviceReady) P.Lavender else P.Line,
             )
-            Spacer(Modifier.height(10.dp))
             SetupRow(
-                "⚡ Phone control",
-                if (phoneConnected) "connected · kiki can see and operate apps" else "off · tap \"enable phone\" then activate Kiki Phone Control",
-                if (phoneConnected) K.Mint else K.Amber,
+                "Phone control",
+                if (phoneConnected) "On. Kiki can see and use your apps." else "Off. Tap \"Connect phone\", then turn on Kiki Phone Control.",
+                if (phoneConnected) P.Sage else P.Peach,
             )
-            Spacer(Modifier.height(10.dp))
-            SetupRow("☁ Cloud brain", "Firebase AI Logic · plans multi-step tasks", K.TextLo)
+            SetupRow("Cloud (Gemini Flash)", "Plans bigger, multi-step tasks.", P.Sage)
 
             Spacer(Modifier.height(20.dp))
-            TextButton(onClick = onClear, shape = K.rFull) {
-                Text("clear chat history", color = K.TextLo, fontSize = 13.sp)
-            }
+            Text(
+                "Clear chat history",
+                color = P.Ink,
+                fontFamily = Sans,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                modifier = Modifier.tap(onClick = onClear).padding(vertical = 12.dp),
+            )
             Spacer(Modifier.height(18.dp))
         }
     }
@@ -418,18 +381,16 @@ fun SetupSheet(
 
 @Composable
 private fun SetupRow(title: String, body: String, dotColor: Color) {
-    Row(verticalAlignment = Alignment.Top) {
-        Box(
-            Modifier
-                .padding(top = 6.dp)
-                .size(7.dp)
-                .background(dotColor, CircleShape),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text(title, color = K.TextHi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(2.dp))
-            Text(body, color = K.TextLo, fontSize = 12.sp, lineHeight = 17.sp)
+    Column {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(P.Line))
+        Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.padding(top = 4.dp).size(12.dp).background(dotColor, CircleShape))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(title, color = P.Ink, fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
+                Text(body, color = P.InkSoft, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 19.sp)
+            }
         }
     }
 }
@@ -441,31 +402,18 @@ private fun QuickActions(vm: ChatViewModel, busy: Boolean, phoneConnected: Boole
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 6.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Button(
-            onClick = { vm.summarizeScreen() },
-            enabled = !busy && phoneConnected,
-            shape = K.rFull,
-            interactionSource = remember { MutableInteractionSource() },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = K.MintDim,
-                contentColor = K.Mint,
-                disabledContainerColor = K.Surface,
-                disabledContentColor = K.TextLo,
-            ),
-            modifier = Modifier.pressScale(),
-        ) {
-            Text("✦ Summarize screen", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        }
+        val enabled = !busy && phoneConnected
+        PastelPill(
+            "Summarize screen",
+            if (enabled) P.Lavender else P.Line,
+            Modifier.tap(enabled = enabled) { vm.summarizeScreen() },
+        )
         if (!phoneConnected) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "enable phone control first",
-                color = K.TextLo,
-                fontSize = 11.sp,
-                modifier = Modifier.align(Alignment.CenterVertically),
-            )
+            Spacer(Modifier.width(10.dp))
+            Text("Connect phone first", color = K.TextLo, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 12.sp)
         }
     }
 }
@@ -474,50 +422,46 @@ private fun QuickActions(vm: ChatViewModel, busy: Boolean, phoneConnected: Boole
 
 @Composable
 private fun InputBar(input: String, onChange: (String) -> Unit, vm: ChatViewModel, busy: Boolean) {
+    val canSend = input.isNotBlank() && !busy
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val canSend = input.isNotBlank() && !busy
-        OutlinedTextField(
-            value = input,
-            onValueChange = onChange,
-            modifier = Modifier.weight(1f),
-            placeholder = { Text("tell kiki what to do…", color = K.TextLo, fontSize = 14.sp) },
-            shape = RoundedCornerShape(K.rMd),
-            textStyle = androidx.compose.ui.text.TextStyle(color = K.TextHi, fontSize = 15.sp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = K.Surface,
-                unfocusedContainerColor = K.Surface,
-                focusedBorderColor = K.Hairline,
-                unfocusedBorderColor = K.HairlineSoft,
-                cursorColor = K.Mint,
-            ),
-            singleLine = true,
-        )
+        Box(
+            Modifier
+                .weight(1f)
+                .height(52.dp)
+                .background(K.Surface, K.rFull)
+                .border(1.dp, P.Line, K.rFull)
+                .padding(horizontal = 18.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (input.isEmpty()) {
+                Text("Tell Kiki what to do", color = K.TextLo, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+            }
+            BasicTextField(
+                value = input,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = TextStyle(color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp),
+                cursorBrush = SolidColor(P.Ink),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.width(10.dp))
         Box(
             Modifier
-                .pressScale()
-                .size(46.dp)
-                .background(if (canSend) K.Mint else K.SurfaceHi, CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = canSend,
-                ) {
+                .size(52.dp)
+                .background(if (canSend) P.Ink else P.Line, CircleShape)
+                .tap(enabled = canSend) {
                     vm.sendTask(input)
                     onChange("")
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Rounded.ArrowUpward,
-                contentDescription = "send",
-                tint = if (canSend) Color(0xFF06231A) else K.TextLo,
-            )
+            Icon(Icons.Filled.ArrowForward, contentDescription = "Send", tint = P.Paper)
         }
     }
 }

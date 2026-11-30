@@ -55,9 +55,13 @@ Every reply is labelled so you always know which one ran.
     <td align="center"><img src="docs/screenshots/page2.png" width="200" /><br/><sub>Cloud or offline</sub></td>
     <td align="center"><img src="docs/screenshots/page3.png" width="200" /><br/><sub>Does it for you</sub></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/chat-empty.png" width="200" /><br/><sub>Chat, ready for a task</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/chat-conversation.png" width="200" /><br/><sub>Each reply shows where it ran</sub></td>
+  </tr>
 </table>
 
-> These images are design previews of the onboarding screens rendered from the same colours, fonts and copy as the app. Device screenshots and a screen recording are coming.
+> These images are design previews of the onboarding and chat screens rendered from the same colours, fonts and copy as the app. Device screenshots and a screen recording are coming.
 
 ## How it works
 
