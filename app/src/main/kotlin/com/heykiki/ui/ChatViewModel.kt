@@ -235,7 +235,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         // Cloud mode drives other apps, so it needs screen access. Local mode can
         // still answer questions without it.
         if (!local && screen == null) {
-            addMessage("Kiki can't operate apps yet: enable \"Kiki Phone Control\" in Accessibility settings.", false)
+            addMessage(
+                "Phone control is off, so Kiki can't tap your apps. Turn on \"Kiki Phone Control\" in Accessibility settings.\n\n" +
+                    "Blocked by \"Restricted setting\"? Android does that to apps installed outside the Play Store. " +
+                    "Open App info → ⋮ → Allow restricted settings, then try again.",
+                false,
+            )
             return
         }
 

@@ -265,6 +265,18 @@ private fun Onboarding(onFinish: () -> Unit) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
             )
+            if (!connected) {
+                Text(
+                    "If Android says \u201CRestricted setting\u201D, open App info → ⋮ → Allow restricted settings, then come back.",
+                    color = K.TextLo,
+                    fontFamily = Sans,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 2.dp),
+                )
+            }
         }
         Box(
             Modifier
@@ -295,17 +307,40 @@ private fun Onboarding(onFinish: () -> Unit) {
             )
         }
         if (needsPermission) {
-            Text(
-                "Skip for now",
-                color = K.TextLo,
-                fontFamily = Sans,
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .clickable(onClick = onFinish)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Open App info",
+                    color = P.Ink,
+                    fontFamily = Sans,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .clickable {
+                            // Straight to heykiki's App info, where "Allow restricted settings" lives.
+                            ctx.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                    .setData(android.net.Uri.parse("package:${ctx.packageName}"))
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+                Text("·", color = K.TextLo, fontSize = 14.sp)
+                Text(
+                    "Skip for now",
+                    color = K.TextLo,
+                    fontFamily = Sans,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .clickable(onClick = onFinish)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
         }
     }
 }
