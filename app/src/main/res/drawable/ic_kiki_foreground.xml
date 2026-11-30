@@ -4,11 +4,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- K: simple geometric mark -->
-    <path
-        android:fillColor="#5CF2C7"
-        android:pathData="M40,30 L46,30 L46,50 L62,30 L70,30 L54,52 L70,78 L62,78 L46,54 L46,78 L40,78 Z" />
-    <path
-        android:fillColor="#FFB86C"
-        android:pathData="M78,29 a5,5 0 1,0 0.001,0 Z" />
+    <!-- heykiki mark: mouse pointer, lavender with ink outline -->
+    <group
+        android:scaleX="2.6"
+        android:scaleY="2.6"
+        android:translateX="23.45"
+        android:translateY="22.3">
+        <path
+            android:fillColor="#CDB4F2"
+            android:strokeColor="#121212"
+            android:strokeWidth="1.7"
+            android:strokeLineJoin="round"
+            android:pathData="M5,3 L5,19.5 L9.4,15.3 L12.2,21.4 L15.2,20 L12.4,14 L18.5,13.6 Z" />
+    </group>
 </vector>

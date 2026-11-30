@@ -46,7 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -54,8 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.cos
-import kotlin.math.sin
 
 /** Routes: splash -> onboarding (first run only) -> chat. */
 @Composable
@@ -78,30 +78,29 @@ fun KikiFlow(onDone: () -> Unit, prefs: android.content.SharedPreferences) {
 
 // ---------- Brand ----------
 
-/** Six-arm asterisk mark. */
+/** heykiki mark: a mouse pointer, lavender fill with an ink outline. */
 @Composable
-fun KikiMark(size: Dp, color: Color = P.Ink) {
+fun KikiMark(size: Dp, fill: Color = P.Lavender, outline: Color = P.Ink) {
     Canvas(Modifier.size(size)) {
-        val c = center
-        val r = this.size.minDimension / 2f
-        val w = r * 0.42f
-        repeat(6) { i ->
-            val a = Math.toRadians(90.0 + i * 60.0)
-            drawLine(
-                color = color,
-                start = c,
-                end = Offset(c.x + (r - w / 2) * cos(a).toFloat(), c.y - (r - w / 2) * sin(a).toFloat()),
-                strokeWidth = w,
-                cap = StrokeCap.Round,
-            )
+        val u = this.size.minDimension / 24f
+        // Pointer on a 24-unit grid, centred
+        val dx = (12f - 11.75f) * u
+        val dy = (12f - 12.2f) * u
+        fun pt(x: Float, y: Float) = Offset(x * u + dx, y * u + dy)
+        val path = Path().apply {
+            val pts = listOf(5f to 3f, 5f to 19.5f, 9.4f to 15.3f, 12.2f to 21.4f, 15.2f to 20f, 12.4f to 14f, 18.5f to 13.6f)
+            pts.forEachIndexed { i, (x, y) -> val o = pt(x, y); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
+            close()
         }
+        drawPath(path, fill)
+        drawPath(path, outline, style = Stroke(width = 1.7f * u, join = StrokeJoin.Round))
     }
 }
 
 @Composable
 private fun Logo() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        KikiMark(18.dp)
+        KikiMark(22.dp)
         Spacer(Modifier.width(6.dp))
         Text("heykiki", color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     }
@@ -122,7 +121,7 @@ private fun Splash(onFinish: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(P.Paper), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.alpha(alpha)) {
-            KikiMark(56.dp)
+            KikiMark(72.dp)
             Spacer(Modifier.height(20.dp))
             Text("heykiki", color = P.Ink, fontFamily = Serif, fontSize = 44.sp)
         }

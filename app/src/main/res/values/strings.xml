@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">heykiki</string>
     <string name="a11y_desc">Lets Kiki read the screen (accessibility tree) and tap, type and scroll on other apps so it can finish tasks for you.</string>
-    <color name="kiki_bg">#0E0F13</color>
+    <color name="kiki_bg">#DDE1DB</color>
 </resources>
