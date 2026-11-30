@@ -22,7 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import com.heykiki.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.heykiki.brain.NanoBrain
@@ -65,6 +70,31 @@ object K {
     val rLg = 22.dp
     val rFull = RoundedCornerShape(999.dp)
 }
+
+/**
+ * Light "paper" palette for splash + onboarding: sage paper, ink, pastel accents.
+ */
+object P {
+    val Paper = Color(0xFFDDE1DB)
+    val Ink = Color(0xFF121212)
+    val InkSoft = Color(0xFF3B3F3B)
+    val Line = Color(0x33121212)
+    val Lavender = Color(0xFFCDB4F2)
+    val Forest = Color(0xFF4F7D57)
+    val Sage = Color(0xFFA8D5B4)
+    val Butter = Color(0xFFF1E676)
+    val Peach = Color(0xFFEE9C6C)
+}
+
+/** Display serif (Gloock) + body sans (Manrope, variable). Both SIL OFL. */
+val Serif = FontFamily(Font(R.font.gloock))
+
+@OptIn(ExperimentalTextApi::class)
+val Sans = FontFamily(
+    Font(R.font.manrope, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+    Font(R.font.manrope, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+    Font(R.font.manrope, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+)
 
 /** The one easing. Strong ease-out (cubic-bezier(0.23, 1, 0.32, 1)). */
 val EaseOutStrong = androidx.compose.animation.core.CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
