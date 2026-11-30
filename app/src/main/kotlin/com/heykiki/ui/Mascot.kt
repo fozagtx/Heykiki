@@ -45,14 +45,14 @@ import kotlin.math.sin
  * Geometry is in a 0..100 box and matches scratchpad kiki-shape.json / docs/screenshots/mascot-moods.png.
  */
 @Composable
-fun KikiAvatar(mood: Mood, size: Dp = 64.dp, background: Color = P.Ink) {
+fun KikiAvatar(mood: Mood, size: Dp = 64.dp, background: Color = Color.Transparent) {
     Box(
         Modifier
             .size(size)
             .background(background, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Mascot(mood, size * 0.8f)
+        Mascot(mood, size)
     }
 }
 
@@ -111,15 +111,15 @@ fun Mascot(mood: Mood, size: Dp) {
         }
 
         // Soft shadow: shrinks as Kiki rises
-        val shadowW = (24f + lift * 1.2f).coerceAtLeast(14f)
+        val shadowW = (20f + lift * 1.2f).coerceAtLeast(12f)
         drawOval(
-            P.Lavender.copy(alpha = 0.18f),
-            topLeft = Offset((46f - shadowW) * u, 93.4f * u),
+            P.Ink.copy(alpha = 0.12f),
+            topLeft = Offset((48f - shadowW) * u, 90f * u),
             size = Size(shadowW * 2f * u, 3.2f * u),
         )
 
         translate(top = lift * u) {
-            rotate(tilt, pivot = Offset(46f * u, 55f * u)) {
+            rotate(tilt, pivot = Offset(46f * u, 50f * u)) {
                 drawPath(kikiPath(u), P.Lavender)
                 drawEyes(mood, u, wave, blink)
             }
@@ -127,28 +127,33 @@ fun Mascot(mood: Mood, size: Dp) {
     }
 }
 
-/** Rounded pointer silhouette (0..100 box, scaled by [u]). Same path as kiki-shape.json. */
+/**
+ * Rounded pointer silhouette (0..100 box, scaled by [u]): a big head with a short, small tail.
+ * Built from a polygon with a corner radius per point.
+ */
+private val SHAPE = listOf(
+    18f to 12f, 18f to 80f, 35f to 69f, 41f to 82f, 53f to 77f, 47f to 65f, 82f to 62f,
+)
+private val RADII = listOf(10f, 9f, 5f, 5f, 5f, 5f, 10f)
+
 private fun kikiPath(u: Float): Path = Path().apply {
-    moveTo(24.71f * u, 12.72f * u)
-    quadraticBezierTo(16f * u, 6f * u, 16f * u, 17f * u)
-    lineTo(16f * u, 72f * u)
-    quadraticBezierTo(16f * u, 82f * u, 24.19f * u, 76.27f * u)
-    lineTo(30.27f * u, 72.01f * u)
-    quadraticBezierTo(36f * u, 68f * u, 38.82f * u, 74.41f * u)
-    lineTo(44.18f * u, 86.59f * u)
-    quadraticBezierTo(47f * u, 93f * u, 53.52f * u, 90.46f * u)
-    lineTo(58.48f * u, 88.54f * u)
-    quadraticBezierTo(65f * u, 86f * u, 62.21f * u, 79.58f * u)
-    lineTo(57.39f * u, 68.5f * u)
-    quadraticBezierTo(55f * u, 63f * u, 60.97f * u, 62.42f * u)
-    lineTo(75.05f * u, 61.06f * u)
-    quadraticBezierTo(86f * u, 60f * u, 77.29f * u, 53.28f * u)
+    val n = SHAPE.size
+    fun pt(i: Int) = SHAPE[(i + n) % n]
+    for (i in 0 until n) {
+        val (px, py) = pt(i - 1); val (cx, cy) = pt(i); val (nx, ny) = pt(i + 1)
+        val l1 = kotlin.math.hypot(px - cx, py - cy); val l2 = kotlin.math.hypot(nx - cx, ny - cy)
+        val r = minOf(RADII[i], l1 / 2, l2 / 2)
+        val ax = cx + (px - cx) / l1 * r; val ay = cy + (py - cy) / l1 * r
+        val bx = cx + (nx - cx) / l2 * r; val by = cy + (ny - cy) / l2 * r
+        if (i == 0) moveTo(ax * u, ay * u) else lineTo(ax * u, ay * u)
+        quadraticBezierTo(cx * u, cy * u, bx * u, by * u)
+    }
     close()
 }
 
 // Eye placement: centre x 36, y 45, spacing 14, pill 4.6 x 11
 private const val EYE_X = 36f
-private const val EYE_Y = 45f
+private const val EYE_Y = 46f
 private const val EYE_GAP = 14f
 private const val EYE_W = 4.6f
 private const val EYE_H = 11f
