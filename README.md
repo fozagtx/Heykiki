@@ -24,6 +24,18 @@
   <img src="docs/screenshots/banner.png" alt="heykiki onboarding: AI you own, Cloud or offline, Watch it work" width="100%" />
 </p>
 
+## Try it now
+
+**[Download the APK (v0.1.2)](https://github.com/fozagtx/Heykiki/releases/download/v0.1.2/heykiki-v0.1.2.apk)** · Android 8.0+ · signed test build, not a store release
+
+1. Open the APK on your phone and install it. Allow installs from this source, and tap **Install anyway** if Play Protect warns.
+2. Walk the tour. The last page opens Accessibility settings for you.
+3. If Android says **"Restricted setting"**, tap **Open App info**, then **⋮ → Allow restricted settings**, then come back.
+4. Turn on **Kiki Phone Control**. The page turns green when it binds.
+5. Type a task. *"Open the Clock app"* is a good first one.
+
+If cloud tasks report the Gemini Developer API as disabled, the Firebase project needs AI Logic enabled. Local mode needs Gemini Nano on the device.
+
 <br/>
 
 ## What Kiki does
