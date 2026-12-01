@@ -23,9 +23,28 @@
   <img src="docs/screenshots/banner.png" alt="heykiki onboarding: AI you own, Cloud or offline, Watch it work" width="100%" />
 </p>
 
+## Status
+
+This is a prototype, and it is honest about what it does.
+
+**Works today**
+- Answers questions (cloud Gemini)
+- Opens an app you name, e.g. *"Open the Clock app"*
+- Shows a live card with the app it is in, a screenshot, and the step count
+- Picks the tier per request: cloud, or on-device where Gemini Nano exists
+- Guides you through the accessibility permission, including Android's "Restricted setting" block
+
+**Does not work yet**
+- Multi-step tasks inside an app. *"Open Telegram and read the latest post"* is the goal; it is not reliable.
+- Working without taking over your screen. Accessibility can only drive the foreground app, so Kiki pulls you into the app it is operating. Mika solves this with a background virtual screen; that is the next big piece.
+
+**Known costs**
+- Every cloud task is a paid Gemini call.
+- Free-tier quota is per project, so everyone sharing the APK shares one pool.
+
 ## Test it now
 
-**[Download the APK (v0.1.3)](https://github.com/fozagtx/Heykiki/releases/download/v0.1.3/heykiki-v0.1.3.apk)** · Android 8.0+ · signed test build, not a store release
+**[Download the latest APK](https://github.com/fozagtx/Heykiki/releases/latest)** · Android 8.0+ · signed test build, not a store release
 
 **No credentials needed.** Sign-in is anonymous and automatic, so there is nothing to log into.
 
@@ -33,7 +52,7 @@
 2. Walk the four-screen tour. The last page opens Accessibility settings for you.
 3. If Android shows **"Restricted setting"** (it does this to apps installed outside the Play Store), tap **Open App info → ⋮ → Allow restricted settings**, then come back.
 4. Turn on **Kiki Phone Control**. The page turns green once the service binds.
-5. Type a task. **"Open the Clock app"** is the quickest way to see the agent loop run.
+5. Type a task. **"Open the Clock app"** is the one that works. A question like *"What is the capital of Japan"* also answers.
 
 **Check the hybrid split:** leave the toggle on **Cloud** for the Gemini tool-calling loop, then switch to **Local** to run entirely on-device. Local needs Gemini Nano (recent Pixel); on other phones it is greyed out with an explanation, by design.
 
@@ -43,13 +62,13 @@
 
 <br/>
 
-## What Kiki does
+## What Kiki is for
 
 <table>
   <tr>
     <td width="33%" valign="top">
       <h3>🖱️ Works your apps</h3>
-      Say <i>"Tell Sam I'm running late."</i> Kiki opens Messages, types and sends, one step at a time.
+      The target: say <i>"Tell Sam I'm running late"</i> and watch it open Messages, type and send. Today it opens apps reliably; multi-step actions are still rough.
     </td>
     <td width="33%" valign="top">
       <h3>👀 Shows everything</h3>
