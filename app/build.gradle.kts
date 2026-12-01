@@ -32,8 +32,8 @@ android {
         // Direct Gemini access for the cloud tier. Read from local.properties so the
         // key never lands in the repo. Empty means the cloud tier is unavailable.
         buildConfigField("String", "GEMINI_API_KEY", "\"${geminiKey}\"")
-        versionCode = 12
-        versionName = "0.1.11"
+        versionCode = 13
+        versionName = "0.1.12"
     }
 
     signingConfigs {

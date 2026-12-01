@@ -90,7 +90,7 @@ private object Sp {
     val bubbleH = 18.dp      // bubble horizontal padding
     val bubbleV = 13.dp      // bubble vertical padding
     val radius = 26.dp       // bubbles + cards
-    val headerH = 132.dp     // space the floating header covers
+    val headerH = 178.dp     // space the floating header covers
 }
 
 @Composable
@@ -173,7 +173,6 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                     Header(status, onDeviceReady, phoneConnected, vm, onOpenSheet = { showSheet = true })
                 }
 
-                BrainToggle(brainMode, onDeviceReady, vm::setBrainMode)
                 InputBar(input, { input = it }, vm, busy, phoneConnected)
             }
         }
@@ -270,14 +269,22 @@ private fun Header(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text("Kiki", color = P.Ink, fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text(
-                    if (status.mood == Mood.IDLE) "Ready" else status.label,
-                    color = P.InkSoft,
-                    fontFamily = Sans,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
-                )
+                if (status.mood != Mood.IDLE) {
+                    Text(
+                        status.label,
+                        color = P.InkSoft,
+                        fontFamily = Sans,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                    )
+                }
             }
+            Spacer(Modifier.height(10.dp))
+            BrainToggle(
+                mode = vm.brainMode.collectAsState().value,
+                onDeviceReady = onDeviceReady,
+                onPick = vm::setBrainMode,
+            )
         }
 
         Row(
@@ -695,15 +702,15 @@ private fun BrainToggle(
     }
     if (!onDeviceReady) {
         Row(
-            Modifier.fillMaxWidth().padding(top = 4.dp),
+            Modifier.fillMaxWidth().padding(top = 3.dp),
             horizontalArrangement = Arrangement.Center,
         ) {
             Text(
-                "Gemini Nano isn't available on this phone — Cloud only.",
+                "No on-device model on this phone",
                 color = K.TextLo,
                 fontFamily = Sans,
                 fontWeight = FontWeight.Medium,
-                fontSize = 12.sp,
+                fontSize = 10.sp,
             )
         }
     }
