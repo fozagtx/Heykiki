@@ -11,7 +11,10 @@ import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.FunctionDeclaration
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.Tool
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import com.google.firebase.ai.type.content
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -70,12 +73,14 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.8-flash") {
     private fun model() = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
         modelName = cloudModelName,
         tools = tools,
+        generationConfig = generationConfig { thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.LOW } },
         onDeviceConfig = OnDeviceConfig(mode = InferenceMode.PREFER_ON_DEVICE),
     )
 
     /** Tools-free model: for plain answers, no screen access, no actions. */
     private fun plainModel() = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
         modelName = cloudModelName,
+        generationConfig = generationConfig { thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.LOW } },
     )
 
     /**
