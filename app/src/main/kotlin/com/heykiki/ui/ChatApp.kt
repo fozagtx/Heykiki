@@ -138,10 +138,11 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                     .systemBarsPadding()
                     .imePadding(),
             ) {
-                // Messages scroll underneath the floating header
+                Header(status, onDeviceReady, phoneConnected, vm, onOpenSheet = { showSheet = true })
+
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (messages.isEmpty() && !busy) {
-                        EmptyState(Modifier.fillMaxSize().padding(top = Sp.headerH)) { input = it }
+                        EmptyState(Modifier.fillMaxSize().padding(top = 8.dp)) { input = it }
                     } else {
                         LazyColumn(
                             state = listState,
@@ -150,7 +151,7 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                             contentPadding = PaddingValues(
                                 start = Sp.gutter,
                                 end = Sp.gutter,
-                                top = Sp.headerH,
+                                top = 12.dp,
                                 bottom = 16.dp,
                             ),
                         ) {
@@ -170,7 +171,6 @@ fun ChatApp(vm: ChatViewModel = viewModel()) {
                             }
                         }
                     }
-                    Header(status, onDeviceReady, phoneConnected, vm, onOpenSheet = { showSheet = true })
                 }
 
                 InputBar(input, { input = it }, vm, busy, phoneConnected)
