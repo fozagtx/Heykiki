@@ -63,10 +63,13 @@ object GeminiRest {
             setRequestProperty("Connection", "close")
         }
         System.setProperty("http.keepAlive", "false")
+        android.util.Log.i("KikiRest", "stream start model=$MODEL")
         val sb = StringBuilder()
         try {
             conn.outputStream.use { it.write(body(prompt).toByteArray()) }
+            android.util.Log.i("KikiRest", "request written, awaiting responseCode")
             val code = conn.responseCode
+            android.util.Log.i("KikiRest", "responseCode=$code")
             if (code !in 200..299) {
                 val err = conn.errorStream?.bufferedReader()?.readText().orEmpty()
                 throw IllegalStateException("Gemini HTTP $code: ${err.take(160)}")
@@ -79,8 +82,10 @@ object GeminiRest {
                     if (sb.length > 0 && sb.endsWith(".")) break
                 }
             }
+            android.util.Log.i("KikiRest", "stream end len=${sb.length}")
             sb.toString()
         } catch (e: Exception) {
+            android.util.Log.w("KikiRest", "stream failed: ${e.javaClass.simpleName} ${e.message}")
             // A stall after partial text is still an answer.
             if (sb.isNotEmpty()) sb.toString() else throw e
         } finally {

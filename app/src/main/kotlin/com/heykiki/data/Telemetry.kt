@@ -21,6 +21,7 @@ object Telemetry {
 
     fun newRunId(): String = Firebase.firestore.collection("runs").document().id
 
+    /** Never let telemetry block the agent: a missing or slow Firestore must not stall a task. */
     suspend fun logStep(
         runId: String,
         index: Int,
@@ -30,6 +31,7 @@ object Telemetry {
         ms: Long,
     ) {
         runCatching {
+            kotlinx.coroutines.withTimeout(2500) {
             Firebase.firestore.collection("runs").document(runId)
                 .collection("steps").document(index.toString())
                 .set(
@@ -41,6 +43,7 @@ object Telemetry {
                         "ts" to System.currentTimeMillis(),
                     ),
                 ).await()
+            }
         }
     }
 }
