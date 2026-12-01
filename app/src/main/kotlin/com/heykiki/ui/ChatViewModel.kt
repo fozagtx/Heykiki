@@ -354,6 +354,44 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Deterministic "open <app>" — the model will not reliably call open_app. */
+    private fun tryOpenApp(text: String): String? {
+        val ctx = getApplication<android.app.Application>()
+        val pm = ctx.packageManager
+        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+        val wanted = text.lowercase().replace("open", "").replace("the", "").replace("app", "").trim()
+        if (wanted.isEmpty()) return null
+        val match = runCatching {
+            pm.queryIntentActivities(intent, 0).firstOrNull { ri ->
+                val label = pm.getApplicationLabel(ri.activityInfo.applicationInfo).toString().lowercase()
+                label.contains(wanted) || wanted.contains(label)
+            }
+        }.getOrNull() ?: return null
+        val launch = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            .setClassName(match.activityInfo.packageName, match.activityInfo.name)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            ctx.startActivity(launch)
+            pm.getApplicationLabel(match.activityInfo.applicationInfo).toString()
+        }.getOrNull()
+    }
+
+    /** Launchable apps, so the cloud model has real package names to act on. */
+    private fun installedApps(): String {
+        val pm = getApplication<android.app.Application>().packageManager
+        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+        return runCatching {
+            pm.queryIntentActivities(intent, 0)
+                .mapNotNull { it.activityInfo?.applicationInfo }
+                .distinctBy { it.packageName }
+                .take(40)
+                .joinToString(", ") { "${pm.getApplicationLabel(it)} (${it.packageName})" }
+        }.getOrDefault("")
+    }
+
     /** Hybrid tier: Nano classifies on-device, cloud plans and acts. */
     private suspend fun runHybrid(
         text: String,
@@ -391,13 +429,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
             noteStep(steps, StepLogUi("answer", NanoBrain.Tier.CLOUD, "ok", 0))
             addMessage(answer, false, NanoBrain.Tier.CLOUD, steps)
+        } else if (tryOpenApp(text) != null) {
+            val name = tryOpenApp(text)!!
+            addMessage("Opening $name.", false, NanoBrain.Tier.ON_DEVICE, steps)
+            setStatus(Mood.DONE, "Done")
         } else {
             // Step 2: cloud agent loop with tool calls.
             val sc = screen ?: run { addMessage(NO_SCREEN_MESSAGE, false); return }
             setStatus(Mood.READING, "Reading your screen")
             peek(sc)
             val summary = withTimeout(120_000) {
-                cloudBrain.runTask(text, sc, onStep = { stepLog ->
+                cloudBrain.runTask(text, sc, installedApps = installedApps(), onStep = { stepLog ->
                     noteStep(steps, StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0))
                     val (mood, label) = labelFor(stepLog.action)
                     setStatus(mood, label)

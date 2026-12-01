@@ -112,6 +112,7 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.5-flash-lite") {
         task: String,
         screen: KikiAccessibilityService,
         onStep: suspend (StepLog) -> Unit,
+        installedApps: String = "",
         maxSteps: Int = 12,
     ): String {
         val chat = model().startChat()
@@ -124,6 +125,9 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.5-flash-lite") {
                     The screen is given as a table of numbered elements (@eN). Use one function call per turn.
                     Be economical. When the task is complete, call done() with a summary.
                     When no screen action is needed, call reply().
+                    open_app requires the exact Android package name. Use only these:
+                    $installedApps
+                    To open an app the user names, pick the matching package above and call open_app.
                     TASK: $task
                     """.trimIndent(),
                 )
