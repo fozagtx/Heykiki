@@ -26,7 +26,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * route anything Nano supports to the local model.
  */
 @OptIn(com.google.firebase.ai.type.PublicPreviewAPI::class)
-class CloudBrain(private val cloudModelName: String = "gemini-3.8-flash") {
+class CloudBrain(private val cloudModelName: String = "gemini-3.5-flash-lite") {
 
     data class StepLog(val action: String, val result: String, val tier: NanoBrain.Tier)
 
@@ -73,14 +73,12 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.8-flash") {
     private fun model() = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
         modelName = cloudModelName,
         tools = tools,
-        generationConfig = generationConfig { thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.LOW } },
         onDeviceConfig = OnDeviceConfig(mode = InferenceMode.PREFER_ON_DEVICE),
     )
 
     /** Tools-free model: for plain answers, no screen access, no actions. */
     private fun plainModel() = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
         modelName = cloudModelName,
-        generationConfig = generationConfig { thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.LOW } },
     )
 
     /**
