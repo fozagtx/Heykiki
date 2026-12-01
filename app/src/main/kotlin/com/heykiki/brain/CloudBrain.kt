@@ -79,6 +79,7 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.5-flash-lite") {
     /** Tools-free model: for plain answers, no screen access, no actions. */
     private fun plainModel() = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
         modelName = cloudModelName,
+        generationConfig = generationConfig { maxOutputTokens = 256 },
     )
 
     /**
@@ -98,7 +99,10 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.5-flash-lite") {
 
     /** Answer a question in the cloud, without touching the screen. */
     suspend fun answerQuestion(question: String): String {
-        val response = plainModel().generateContent(
+        // Uses a chat session rather than generateContent: the agent loop (which is
+        // the only path that has ever returned a model response here) uses chat too.
+        val chat = plainModel().startChat()
+        val response = chat.sendMessage(
             "Answer this briefly and helpfully in plain text:\n\n${question.take(3000)}",
         )
         return response.text?.trim() ?: "(no answer)"
