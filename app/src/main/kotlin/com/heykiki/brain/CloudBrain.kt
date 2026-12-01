@@ -135,7 +135,7 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.5-flash-lite") {
         )
 
         repeat(maxSteps) {
-            val snap = screen.currentSnapshot()
+            val snap = snapWithRetry(screen)
             val table = snap?.toTable() ?: "Screen not readable (locked or protected)."
 
             val response = chat.sendMessage(content { text(table) })
@@ -155,6 +155,16 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.5-flash-lite") {
     }
 
 
+    /** A freshly opened app takes a moment to become the active window. Retry instead
+     *  of declaring the screen unreadable on the first null. */
+    private suspend fun snapWithRetry(screen: KikiAccessibilityService): com.heykiki.screen.ScreenSnapshot? {
+        repeat(6) {
+            screen.currentSnapshot()?.let { return it }
+            kotlinx.coroutines.delay(500)
+        }
+        return null
+    }
+
     /** The agent loop over REST, for projects where the AI Logic client stalls. */
     suspend fun runTaskRest(
         task: String,
@@ -164,7 +174,7 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.5-flash-lite") {
         maxSteps: Int = 6,
     ): String {
         repeat(maxSteps) {
-            val snap = screen.currentSnapshot()
+            val snap = snapWithRetry(screen)
             val table = snap?.toTable() ?: "Screen not readable (locked or protected)."
             val call = GeminiRest.step(task, table, installedApps)
                 ?: return "The model did not choose an action."
