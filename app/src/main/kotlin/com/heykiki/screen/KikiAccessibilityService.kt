@@ -62,7 +62,13 @@ class KikiAccessibilityService : AccessibilityService() {
         runCatching { unregisterReceiver(unlockReceiver) }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        when (event?.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> lastEventUptime = android.os.SystemClock.uptimeMillis()
+        }
+    }
 
     override fun onUnbind(intent: Intent?): Boolean {
         stopUnlockWatch()
@@ -89,93 +95,169 @@ class KikiAccessibilityService : AccessibilityService() {
     fun currentSnapshot(): ScreenSnapshot? {
         val root = rootInActiveWindow ?: return null
         val metrics = resources.displayMetrics
-        val elements = mutableListOf<UiElement>()
-        val regions = mutableListOf<ScrollRegion>()
+        val screenRect = Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+        val cands = mutableListOf<UiElement>()
         val raw = StringBuilder()
-
-        val visited = LruCache<String, Boolean>(512)
+        val seen = HashSet<String>()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
-        var n = 0
+        var visitedNodes = 0
 
-        while (queue.isNotEmpty() && elements.size < 120) {
-            val node = queue.removeFirst() ?: continue
-            val rect = Rect()
-            node.getBoundsInScreen(rect)
-            if (rect.isEmpty || rect.width() <= 0 || rect.height() <= 0) continue
-            if (rect.top > metrics.heightPixels + 200) continue
+        while (queue.isNotEmpty() && visitedNodes < 800 && cands.size < 300) {
+            val node = queue.removeFirst()
+            visitedNodes++
+            runCatching {
+                val rect = Rect()
+                node.getBoundsInScreen(rect)
+                if (rect.isEmpty || !Rect.intersects(rect, screenRect)) return@runCatching
+                if (!node.isVisibleToUser) return@runCatching
 
-            val key = "${rect.centerX()}_${rect.centerY()}_${node.className}"
-            if (visited.get(key) == true) continue
-            visited.put(key, true)
+                val text = node.text?.toString()?.trim().orEmpty()
+                val desc = node.contentDescription?.toString()?.trim().orEmpty()
+                val hint = if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    node.hintText?.toString()?.trim().orEmpty()
+                } else ""
+                val rawName = when {
+                    text.isNotBlank() -> text
+                    desc.isNotBlank() -> desc
+                    else -> hint
+                }
+                val name = rawName.replace('\n', ' ').let {
+                    if (it.length > 80) it.take(79) + "\u2026" else it
+                }
+                val role = node.className?.toString()?.substringAfterLast('.') ?: "View"
+                val clickable = node.isClickable
+                val editable = node.isEditable
+                val scrollable = node.isScrollable
 
-            val text = node.text?.toString()?.trim().orEmpty()
-            val desc = node.contentDescription?.toString()?.trim().orEmpty()
-            val name = if (text.isNotBlank()) text else desc
-            val role = node.className?.toString()?.substringAfterLast('.') ?: "View"
+                if (!(name.isNotBlank() || clickable || editable || scrollable)) return@runCatching
+                // Unnamed plain containers add noise; keep only if they act.
+                if (name.isBlank() && !(clickable || editable || scrollable)) return@runCatching
 
-            if (name.isNotBlank()) {
-                raw.appendLine(name)
-            }
-
-            val clickable = node.isClickable
-            val editable = node.isEditable
-            val scrollable = node.isScrollable
-
-            if (scrollable) {
-                regions.add(ScrollRegion(rect.centerX(), rect.centerY()))
-            }
-
-            val meaningful = name.isNotBlank() || clickable || editable || scrollable
-            if (meaningful) {
-                n++
-                elements.add(
+                val key = "${rect.centerX()}_${rect.centerY()}_${role}_$name"
+                if (!seen.add(key)) return@runCatching
+                if (name.isNotBlank()) raw.appendLine(name)
+                cands.add(
                     UiElement(
-                        ref = "@e$n",
+                        ref = "",
                         role = role,
                         name = name.ifBlank { role },
-                        centerX = rect.centerX(),
-                        centerY = rect.centerY(),
+                        centerX = rect.centerX().coerceIn(0, metrics.widthPixels),
+                        centerY = rect.centerY().coerceIn(0, metrics.heightPixels),
                         clickable = clickable,
                         editable = editable,
                         scrollable = scrollable,
                     ),
                 )
             }
-
-            for (i in 0 until node.childCount) {
-                node.getChild(i)?.let { queue.add(it) }
+            runCatching {
+                for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
             }
         }
 
+        // Reading order, then cap; refs are assigned after sorting so they are stable
+        // within this snapshot and match the order the model reads.
+        val picked = cands
+            .sortedWith(compareBy({ it.centerY / 20 }, { it.centerX }))
+            .take(60)
+            .mapIndexed { i, e -> e.copy(ref = "@e${i + 1}") }
+
         return ScreenSnapshot(
             packageName = root.packageName?.toString(),
-            elements = elements,
+            elements = picked,
             width = metrics.widthPixels,
             height = metrics.heightPixels,
             rawText = raw.toString().take(4000),
         )
     }
 
+    // ---------- Settling ----------
+
+    @Volatile
+    private var lastEventUptime: Long = 0L
+
+    /** Waits until the UI has been quiet for ~250ms, or [timeoutMs] passes. Never throws. */
+    suspend fun awaitSettled(timeoutMs: Long = 1500) {
+        try {
+            val start = android.os.SystemClock.uptimeMillis()
+            while (true) {
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - start >= timeoutMs) return
+                if (now - maxOf(lastEventUptime, start - 0L) >= 250L && now - start >= 250L) return
+                kotlinx.coroutines.delay(50)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+        }
+    }
+
     // ---------- Acting ----------
 
     suspend fun tap(element: UiElement): Boolean {
-        // Prefer the real accessibility click; it works even on nodes a gesture misses.
-        val root = rootInActiveWindow
-        val node = findByRef(root, element) ?: return gestureTap(element.centerX, element.centerY)
-        val ok = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        return ok || gestureTap(element.centerX, element.centerY)
+        return try {
+            val node = findByRef(rootInActiveWindow, element)
+            var ok = false
+            if (node != null) {
+                // Walk up to the nearest clickable ancestor (Compose often nests the label).
+                var n: AccessibilityNodeInfo? = node
+                var depth = 0
+                while (n != null && depth < 5 && !ok) {
+                    if (n.isClickable) ok = n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    n = n.parent
+                    depth++
+                }
+            }
+            ok || gestureTap(element.centerX, element.centerY)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     suspend fun typeText(element: UiElement?, text: String): Boolean {
-        val target = element ?: findFocused() ?: return false
-        val node = findByRef(rootInActiveWindow, target)
-            ?: return gestureTap(target.centerX, target.centerY).also { /* fall through */ }
-        node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        val args = Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        return try {
+            val target = element ?: findFocused() ?: return false
+            var node = findByRef(rootInActiveWindow, target)
+            if (node == null || !node.isEditable) {
+                // Focus the field with a real tap, then use whatever now has input focus.
+                gestureTap(target.centerX, target.centerY)
+                kotlinx.coroutines.delay(300)
+                node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: node
+            }
+            val field: AccessibilityNodeInfo = node ?: return false
+            field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            field.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+            }
+            if (field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true
+            // Fallback: clipboard paste.
+            val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("kiki", text))
+            field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            field.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, field.text?.length ?: 0)
+            })
+            field.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            false
         }
-        return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    /** Presses the IME action (search/send/go) on the focused field. API 30+; false otherwise. */
+    fun submit(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return false
+        return try {
+            val focused = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            focused.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     suspend fun scroll(down: Boolean): Boolean {

@@ -66,6 +66,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val _liveSteps = MutableStateFlow<List<StepLogUi>>(emptyList())
     val liveSteps: StateFlow<List<StepLogUi>> = _liveSteps
 
+    private fun doneSteps(steps: List<StepLogUi>) = steps.count { it.action != "route_task" }
+
     private fun noteStep(steps: MutableList<StepLogUi>, step: StepLogUi) {
         steps += step
         _liveSteps.value = steps.toList()
@@ -100,8 +102,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val activeApp: StateFlow<String?> = _activeApp
 
     private suspend fun peek(screen: KikiAccessibilityService) {
-        screen.currentPackage()?.let { _activeApp.value = it }
-        screen.captureScreen()?.let { _screenPeek.value = it }
+        runCatching { screen.currentPackage()?.let { _activeApp.value = it } }
+        // A failed screenshot must never break the agent; keep the previous preview.
+        try {
+            screen.captureScreen()?.let { _screenPeek.value = it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     /** Open the app Kiki was working in. */
@@ -260,12 +268,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         // cancellation, so the timeout inside the call isn't enough. This watchdog
         // frees the UI no matter what the SDK does.
         val watchdog = viewModelScope.launch {
-            kotlinx.coroutines.delay(75_000)
+            kotlinx.coroutines.delay(260_000)
             if (_busy.value) {
                 _busy.value = false
                 _liveSteps.value = emptyList()
                 addMessage(
-                    "Kiki gave up waiting: no answer after 75 seconds. Nothing was changed. " +
+                    "Kiki gave up waiting: no answer after 4 minutes. The task may be only partly done. " +
                         "Check your connection, or switch to Local.",
                     fromUser = false,
                     tier = if (local) NanoBrain.Tier.ON_DEVICE else NanoBrain.Tier.CLOUD,
@@ -284,8 +292,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                 ok = false
                 addMessage(
-                    "Kiki gave up waiting: the model didn't answer in time. Nothing was changed. " +
-                        "Check your connection and try again, or switch to Local.",
+                    "Kiki ran out of time after ${doneSteps(steps)} step(s). " +
+                        (if (doneSteps(steps) > 0) "The task may be only partly done: check the app, then try again." else "Nothing was changed. Check your connection and try again, or switch to Local."),
                     fromUser = false,
                     tier = if (local) NanoBrain.Tier.ON_DEVICE else NanoBrain.Tier.CLOUD,
                     steps = steps,
@@ -293,7 +301,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 ok = false
                 addMessage(
-                    "Task failed: ${e.message}",
+                    "Kiki stopped after ${doneSteps(steps)} step(s): ${e.message ?: e::class.java.simpleName}." +
+                        (if (doneSteps(steps) > 0) " The task may be only partly done." else ""),
                     fromUser = false,
                     tier = if (local) NanoBrain.Tier.ON_DEVICE else NanoBrain.Tier.CLOUD,
                     steps = steps,
@@ -356,16 +365,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Deterministic "open <app>" — the model will not reliably call open_app. */
     private fun tryOpenApp(text: String): String? {
+        val wanted = parseOpenRequest(text) ?: return null
         val ctx = getApplication<android.app.Application>()
         val pm = ctx.packageManager
         val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
             .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-        val wanted = text.lowercase().replace("open", "").replace("the", "").replace("app", "").trim()
-        if (wanted.isEmpty()) return null
+        fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        val wantedN = norm(wanted)
+        if (wantedN.isEmpty()) return null
         val match = runCatching {
             pm.queryIntentActivities(intent, 0).firstOrNull { ri ->
-                val label = pm.getApplicationLabel(ri.activityInfo.applicationInfo).toString().lowercase()
-                label.contains(wanted) || wanted.contains(label)
+                norm(pm.getApplicationLabel(ri.activityInfo.applicationInfo).toString()) == wantedN
             }
         }.getOrNull() ?: return null
         val launch = android.content.Intent(android.content.Intent.ACTION_MAIN)
@@ -421,7 +431,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val result = withTimeout(30_000) { NanoBrain.summarizeScreen(snap?.rawText ?: "") }
             noteStep(steps, StepLogUi("summarize_screen", result.tier, "ok", 0))
             addMessage(result.value, false, result.tier, steps)
-        } else if (mode == "ASK_QUESTION" || mode == "UNKNOWN") {
+        } else if ((mode == "ASK_QUESTION" || mode == "UNKNOWN") && !looksLikeAction(text)) {
             // Answer in words. No screen action, no tools.
             setStatus(Mood.THINKING, "Thinking")
             val answer = withTimeout(45_000) {
@@ -429,16 +439,19 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
             noteStep(steps, StepLogUi("answer", NanoBrain.Tier.CLOUD, "ok", 0))
             addMessage(answer, false, NanoBrain.Tier.CLOUD, steps)
-        } else if (tryOpenApp(text) != null) {
-            val name = tryOpenApp(text)!!
-            addMessage("Opening $name.", false, NanoBrain.Tier.ON_DEVICE, steps)
-            setStatus(Mood.DONE, "Done")
         } else {
+            // Pure "open <app>" requests are launched directly (once); everything else goes to the agent.
+            val opened = tryOpenApp(text)
+            if (opened != null) {
+                addMessage("Opening $opened.", false, NanoBrain.Tier.ON_DEVICE, steps)
+                setStatus(Mood.DONE, "Done")
+                return
+            }
             // Step 2: cloud agent loop with tool calls.
             val sc = screen ?: run { addMessage(NO_SCREEN_MESSAGE, false); return }
             setStatus(Mood.READING, "Reading your screen")
             peek(sc)
-            val summary = withTimeout(120_000) {
+            val summary = withTimeout(240_000) {
                 cloudBrain.runTask(text, sc, installedApps = installedApps(), onStep = { stepLog ->
                     noteStep(steps, StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0))
                     val (mood, label) = labelFor(stepLog.action)

@@ -93,6 +93,61 @@ object GeminiRest {
         }
     }
 
+    /** Non-streaming function-calling turn. One retry on transient failures. */
+    suspend fun generateWithTools(
+        system: String,
+        contents: List<kotlinx.serialization.json.JsonObject>,
+        tools: kotlinx.serialization.json.JsonArray,
+    ): ToolTurn = withContext(Dispatchers.IO) {
+        val payload = GeminiProtocol.buildRequest(system, contents, tools)
+        System.setProperty("http.keepAlive", "false")
+        var attempt = 0
+        while (true) {
+            attempt++
+            try {
+                return@withContext GeminiProtocol.parseResponse(postOnce(payload))
+            } catch (e: TransientHttp) {
+                android.util.Log.w("KikiRest", "tools attempt $attempt transient: ${e.message}")
+                if (attempt >= 2) throw IllegalStateException(e.message, e)
+            } catch (e: java.io.IOException) {
+                android.util.Log.w("KikiRest", "tools attempt $attempt io: ${e.javaClass.simpleName} ${e.message}")
+                if (attempt >= 2) throw e
+            }
+            kotlinx.coroutines.delay(800)
+        }
+        @Suppress("UNREACHABLE_CODE")
+        error("unreachable")
+    }
+
+    private class TransientHttp(message: String) : Exception(message)
+
+    private fun postOnce(payload: String): String {
+        val url = URL(
+            "https://generativelanguage.googleapis.com/v1beta/models/$MODEL" +
+                ":generateContent?key=${BuildConfig.GEMINI_API_KEY}",
+        )
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 10_000
+            readTimeout = 30_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Connection", "close")
+        }
+        try {
+            conn.outputStream.use { it.write(payload.toByteArray()) }
+            val code = conn.responseCode
+            android.util.Log.i("KikiRest", "generateContent responseCode=$code")
+            if (code in 200..299) return conn.inputStream.bufferedReader().use { it.readText() }
+            val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val msg = "Gemini HTTP $code: ${err.take(300)}"
+            if (code == 429 || code >= 500) throw TransientHttp(msg)
+            throw IllegalStateException(msg)
+        } finally {
+            runCatching { conn.disconnect() }
+        }
+    }
+
     suspend fun answer(question: String): String {
         val text = stream("Answer this briefly and helpfully in plain text:\n\n${question.take(3000)}").trim()
         return text.ifEmpty { "(no answer)" }
