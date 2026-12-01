@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.heykiki.brain.CloudBrain
+import com.heykiki.brain.GeminiRest
 import com.heykiki.brain.NanoBrain
 import com.heykiki.data.Telemetry
 import com.heykiki.screen.KikiAccessibilityService
@@ -368,7 +369,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             Telemetry.logStep(runId, 0, "route_task", "ON_DEVICE", route.value.mode, 0)
             route.value.mode
         } else {
-            val routed = withTimeout(20_000) { cloudBrain.classify(text) }
+            val routed = withTimeout(20_000) { GeminiRest.classify(text) }
             noteStep(steps, StepLogUi("route_task", NanoBrain.Tier.CLOUD, routed, 0))
             Telemetry.logStep(runId, 0, "route_task", "CLOUD", routed, 0)
             routed
@@ -386,7 +387,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             // Answer in words. No screen action, no tools.
             setStatus(Mood.THINKING, "Thinking")
             val answer = withTimeout(45_000) {
-                if (_onDeviceReady.value) NanoBrain.answerQuestion(text).value else cloudBrain.answerQuestion(text)
+                if (_onDeviceReady.value) NanoBrain.answerQuestion(text).value else GeminiRest.answer(text)
             }
             noteStep(steps, StepLogUi("answer", NanoBrain.Tier.CLOUD, "ok", 0))
             addMessage(answer, false, NanoBrain.Tier.CLOUD, steps)

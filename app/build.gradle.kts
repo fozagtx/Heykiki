@@ -10,6 +10,12 @@ plugins {
 
 // Optional release signing. The key lives in keystore.properties (gitignored), so a
 // fresh clone still builds — it just produces an unsigned release APK.
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val geminiKey = localProps.getProperty("gemini.key", "")
+
 val keystoreProps = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -23,8 +29,11 @@ android {
         applicationId = "com.heykiki.app" // must match the package registered in google-services.json
         minSdk = 26 // firebase-ai-ondevice requires >= 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.1.6"
+        // Direct Gemini access for the cloud tier. Read from local.properties so the
+        // key never lands in the repo. Empty means the cloud tier is unavailable.
+        buildConfigField("String", "GEMINI_API_KEY", "\"${geminiKey}\"")
+        versionCode = 8
+        versionName = "0.1.7"
     }
 
     signingConfigs {
