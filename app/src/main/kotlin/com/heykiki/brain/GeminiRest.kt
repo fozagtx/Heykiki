@@ -4,6 +4,7 @@ import com.heykiki.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -11,59 +12,94 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Direct Gemini call, used for the cloud tier.
+ * Direct Gemini access for the cloud tier.
  *
- * Firebase AI Logic's client path stalls on this project (the request never
- * returns and never reaches Google), while the same model answers instantly over
- * plain HTTP. This keeps the cloud tier working; AI Logic still powers the
- * on-device hybrid path.
+ * Firebase AI Logic's client path never returns on this project, so cloud calls go
+ * straight to the Gemini API. Answers stream, and partial text is returned rather
+ * than thrown away, so a connection that stalls mid-response still produces an
+ * answer instead of nothing.
  */
 object GeminiRest {
 
     private const val MODEL = "gemini-3.5-flash-lite"
     private val json = Json { ignoreUnknownKeys = true }
 
-    private suspend fun call(prompt: String): String? = withContext(Dispatchers.IO) {
-        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent?key=${BuildConfig.GEMINI_API_KEY}")
+    private fun body(prompt: String): String {
+        val escaped = JsonPrimitive(prompt).toString()
+        return """{"contents":[{"parts":[{"text":$escaped}]}]}"""
+    }
+
+    private fun parseChunk(line: String): String {
+        val payload = line.removePrefix("data:").trim()
+        if (payload.isEmpty() || payload == "[DONE]") return ""
+        return runCatching {
+            json.parseToJsonElement(payload).jsonObject["candidates"]?.jsonArray?.firstOrNull()
+                ?.jsonObject?.get("content")?.jsonObject
+                ?.get("parts")?.jsonArray
+                ?.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.content }
+                ?.joinToString("")
+                .orEmpty()
+        }.getOrDefault("")
+    }
+
+    /**
+     * Streams the answer. Returns whatever text arrived; throws only if nothing
+     * arrived at all, so the caller can show a real error instead of hanging.
+     */
+    private suspend fun stream(prompt: String): String = withContext(Dispatchers.IO) {
+        val url = URL(
+            "https://generativelanguage.googleapis.com/v1beta/models/$MODEL" +
+                ":streamGenerateContent?alt=sse&key=${BuildConfig.GEMINI_API_KEY}",
+        )
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
-            connectTimeout = 15_000
-            readTimeout = 30_000
+            connectTimeout = 10_000
+            readTimeout = 20_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "text/event-stream")
+            // Do not reuse pooled connections: a stale keep-alive connection made the
+            // second request in a run hang forever.
+            setRequestProperty("Connection", "close")
         }
+        System.setProperty("http.keepAlive", "false")
+        val sb = StringBuilder()
         try {
-            val escaped = kotlinx.serialization.json.JsonPrimitive(prompt).toString()
-            val body = """{"contents":[{"parts":[{"text":$escaped}]}]}"""
-            conn.outputStream.use { it.write(body.toByteArray()) }
+            conn.outputStream.use { it.write(body(prompt).toByteArray()) }
             val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader()?.readText().orEmpty()
             if (code !in 200..299) {
-                throw IllegalStateException("Gemini HTTP $code: ${text.take(180)}")
+                val err = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+                throw IllegalStateException("Gemini HTTP $code: ${err.take(160)}")
             }
-            val root = json.parseToJsonElement(text).jsonObject
-            root["candidates"]?.jsonArray?.firstOrNull()
-                ?.jsonObject?.get("content")?.jsonObject
-                ?.get("parts")?.jsonArray?.firstOrNull()
-                ?.jsonObject?.get("text")?.jsonPrimitive?.content
+            conn.inputStream.bufferedReader().use { reader ->
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    sb.append(parseChunk(line))
+                    // Enough for a short answer; stop early instead of waiting for close.
+                    if (sb.length > 0 && sb.endsWith(".")) break
+                }
+            }
+            sb.toString()
+        } catch (e: Exception) {
+            // A stall after partial text is still an answer.
+            if (sb.isNotEmpty()) sb.toString() else throw e
         } finally {
-            conn.disconnect()
+            runCatching { conn.disconnect() }
         }
     }
 
-    suspend fun answer(question: String): String =
-        call("Answer this briefly and helpfully in plain text:\n\n${question.take(3000)}")
-            ?.trim()
-            ?: "(no answer)"
+    suspend fun answer(question: String): String {
+        val text = stream("Answer this briefly and helpfully in plain text:\n\n${question.take(3000)}").trim()
+        return text.ifEmpty { "(no answer)" }
+    }
 
-    /** QUESTION if it is something to answer in words, otherwise TASK. */
+    /** One word: QUESTION when it needs no phone interaction, otherwise TASK. */
     suspend fun classify(task: String): String {
-        val out = call(
-            "Reply with exactly one word. QUESTION if this is something to answer in words " +
-                "with no phone interaction. TASK if it needs apps opened, buttons tapped or " +
-                "text typed.\n\n$task",
-        ).orEmpty().uppercase()
+        val out = stream(
+            "Reply with exactly one word: QUESTION if this is something to answer in words " +
+                "with no phone interaction, TASK if it needs apps opened, buttons tapped or " +
+                "text typed. Task: $task",
+        ).uppercase()
         return if (out.contains("QUESTION")) "ASK_QUESTION" else "ACTION_TASK"
     }
 }
