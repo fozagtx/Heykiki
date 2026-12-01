@@ -154,6 +154,38 @@ class CloudBrain(private val cloudModelName: String = "gemini-3.5-flash-lite") {
         return "Stopped after $maxSteps steps."
     }
 
+
+    /** The agent loop over REST, for projects where the AI Logic client stalls. */
+    suspend fun runTaskRest(
+        task: String,
+        screen: KikiAccessibilityService,
+        installedApps: String,
+        onStep: suspend (StepLog) -> Unit,
+        maxSteps: Int = 6,
+    ): String {
+        repeat(maxSteps) {
+            val snap = screen.currentSnapshot()
+            val table = snap?.toTable() ?: "Screen not readable (locked or protected)."
+            val call = GeminiRest.step(task, table, installedApps)
+                ?: return "The model did not choose an action."
+
+            if (call.name == "reply") {
+                val text = call.args["text"] ?: ""
+                onStep(StepLog("reply", text, NanoBrain.Tier.CLOUD))
+                return text
+            }
+            val log = execute(call.name, call.args.mapValues { JsonPrimitive(it.value) }, screen)
+            onStep(log)
+            // Give a freshly launched app time to become the active window before
+            // the next snapshot, otherwise the tree comes back empty.
+            if (call.name == "open_app" || call.name == "tap" || call.name == "back") {
+                kotlinx.coroutines.delay(1200)
+            }
+            if (call.name == "done") return log.result
+        }
+        return "Stopped after $maxSteps steps."
+    }
+
     private suspend fun execute(
         name: String,
         args: Map<String, JsonElement>,

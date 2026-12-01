@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -88,6 +89,63 @@ object GeminiRest {
             android.util.Log.w("KikiRest", "stream failed: ${e.javaClass.simpleName} ${e.message}")
             // A stall after partial text is still an answer.
             if (sb.isNotEmpty()) sb.toString() else throw e
+        } finally {
+            runCatching { conn.disconnect() }
+        }
+    }
+
+
+    // ---- Function calling, for the agent loop ----
+
+    data class FunctionCall(val name: String, val args: Map<String, String>)
+
+    private val toolsJson = """
+    [{"functionDeclarations":[
+      {"name":"tap","description":"Tap the screen element with the given ref","parameters":{"type":"OBJECT","properties":{"ref":{"type":"STRING"}},"required":["ref"]}},
+      {"name":"type","description":"Type text into an editable element","parameters":{"type":"OBJECT","properties":{"ref":{"type":"STRING"},"text":{"type":"STRING"}},"required":["ref","text"]}},
+      {"name":"scroll","description":"Scroll the screen","parameters":{"type":"OBJECT","properties":{"down":{"type":"BOOLEAN"}}}},
+      {"name":"back","description":"Press the system back button","parameters":{"type":"OBJECT","properties":{}}},
+      {"name":"open_app","description":"Open an app by package name","parameters":{"type":"OBJECT","properties":{"package":{"type":"STRING"}},"required":["package"]}},
+      {"name":"done","description":"The task is finished","parameters":{"type":"OBJECT","properties":{"summary":{"type":"STRING"}},"required":["summary"]}},
+      {"name":"reply","description":"Answer in words without touching the screen","parameters":{"type":"OBJECT","properties":{"text":{"type":"STRING"}},"required":["text"]}}
+    ]}]
+    """.trimIndent()
+
+    /** One agent step: given the task and the current screen table, what next? */
+    suspend fun step(task: String, table: String, apps: String): FunctionCall? = withContext(Dispatchers.IO) {
+        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent?key=${BuildConfig.GEMINI_API_KEY}")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 10_000
+            readTimeout = 25_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Connection", "close")
+        }
+        try {
+            val prompt = JsonPrimitive(
+                "You operate an Android phone through an accessibility tree.\n" +
+                    "Choose exactly one function to call for the next step.\n" +
+                    "Apps you can open: $apps\n" +
+                    "TASK: $task\n" +
+                    "CURRENT SCREEN:\n$table",
+            ).toString()
+            val body = """{"contents":[{"parts":[{"text":$prompt}]}],"tools":$toolsJson}"""
+            conn.outputStream.use { it.write(body.toByteArray()) }
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.readText().orEmpty()
+            if (code !in 200..299) throw IllegalStateException("Gemini HTTP $code: ${text.take(160)}")
+            val parts = json.parseToJsonElement(text).jsonObject["candidates"]?.jsonArray
+                ?.firstOrNull()?.jsonObject?.get("content")?.jsonObject
+                ?.get("parts")?.jsonArray ?: return@withContext null
+            parts.firstNotNullOfOrNull { part ->
+                val fc = part.jsonObject["functionCall"]?.jsonObject ?: return@firstNotNullOfOrNull null
+                val args = fc["args"]?.jsonObject?.mapValues { (_, v) ->
+                    v.jsonPrimitive.contentOrNull ?: v.toString()
+                }.orEmpty()
+                FunctionCall(fc["name"]?.jsonPrimitive?.content ?: return@firstNotNullOfOrNull null, args)
+            }
         } finally {
             runCatching { conn.disconnect() }
         }

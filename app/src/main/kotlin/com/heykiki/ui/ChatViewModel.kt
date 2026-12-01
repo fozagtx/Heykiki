@@ -360,7 +360,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val pm = ctx.packageManager
         val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
             .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-        val wanted = text.lowercase().replace("open", "").replace("the", "").replace("app", "").trim()
+        val lower = text.lowercase()
+        // Only a plain "open <app>" belongs here. Anything with a follow-on action
+        // must go to the agent loop.
+        if (lower.contains(" and ") || lower.contains(" then ") || lower.contains(",")) return null
+        val wanted = lower.replace("open", "").replace("the", "").replace("app", "").trim()
         if (wanted.isEmpty()) return null
         val match = runCatching {
             pm.queryIntentActivities(intent, 0).firstOrNull { ri ->
@@ -439,7 +443,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             setStatus(Mood.READING, "Reading your screen")
             peek(sc)
             val summary = withTimeout(120_000) {
-                cloudBrain.runTask(text, sc, installedApps = installedApps(), onStep = { stepLog ->
+                cloudBrain.runTaskRest(text, sc, installedApps(), onStep = { stepLog ->
                     noteStep(steps, StepLogUi(stepLog.action, stepLog.tier, stepLog.result, 0))
                     val (mood, label) = labelFor(stepLog.action)
                     setStatus(mood, label)
